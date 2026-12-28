@@ -1,9 +1,11 @@
-"""The ingestion workflow: download, verify, parse, preserve, store."""
+"""The ingestion workflow: download, verify, parse, validate, preserve, store."""
 
 import hashlib
 import logging
 import re
 import tempfile
+import time
+from collections import Counter
 from pathlib import Path
 
 from django.conf import settings
@@ -19,10 +21,14 @@ from apps.ingestion.download import (
     find_archive_url,
     make_client,
 )
-from apps.ingestion.errors import ArchiveError, IngestionError
+from apps.ingestion.errors import ArchiveError, IngestionError, QualityError
 from apps.ingestion.models import IngestionRun
 from apps.ingestion.parser import parse_locations, parse_observations
 from apps.observations.models import ClimateObservation, StationLocation, WeatherStation
+from apps.validation.checks import run_checks
+from apps.validation.config import load_rules
+from apps.validation.models import QualityReport, ValidationIssue
+from apps.validation.report import build_report
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +91,7 @@ def _ingest(run, url, client):
             _skip(run, existing)
             return
         contents = read_archive(file.name)
-        rows = parse_observations(contents.observations, run.station_id)
+        records, findings, report = _parse_and_validate(contents.observations, run.station_id)
         locations = parse_locations(contents.geography, run.station_id)
         raw_path = _preserve(file, result.sha256)
 
@@ -113,19 +119,85 @@ def _ingest(run, url, client):
             downloaded_at=result.finished_at,
             observation_file_name=contents.observation_file_name,
             observation_file_sha256=hashlib.sha256(contents.observations).hexdigest(),
-            observation_count=len(rows),
+            observation_count=len(records),
         )
         station, _ = WeatherStation.objects.get_or_create(station_id=run.station_id)
         StationLocation.objects.bulk_create(
             StationLocation(version=version, station=station, **location) for location in locations
         )
         ClimateObservation.objects.bulk_create(
-            (ClimateObservation(version=version, station=station, **row) for row in rows),
+            (_to_observation(version, station, record) for record in records),
             batch_size=BATCH_SIZE,
         )
+        _store_quality(version, findings, report)
         run.version = version
-        run.observations_created = len(rows)
+        run.observations_created = len(records)
         _finish(run, IngestionRun.Status.SUCCEEDED)
+
+
+def _parse_and_validate(content, station_id):
+    started = time.perf_counter()
+    rules = load_rules()
+    parsed = parse_observations(content, station_id)
+    _stop_if_unusable(parsed, rules)
+    findings = [*parsed.findings, *run_checks(parsed.records, parsed.unreadable, rules)]
+    report = build_report(parsed, findings, rules, time.perf_counter() - started)
+    return parsed.records, findings, report
+
+
+def _stop_if_unusable(parsed, rules):
+    accepted = len(parsed.records)
+    rejected = parsed.input_count - accepted
+    if not accepted or 100 * rejected / parsed.input_count > rules["max_rejected_percent"]:
+        reasons = Counter(finding.rule for finding in parsed.findings if finding.rejects)
+        raise QualityError(
+            f"{rejected} of {parsed.input_count} records are unusable: {dict(reasons)}"
+        )
+    for name, count in Counter(name for _, name in parsed.unreadable).items():
+        if 100 * count / accepted > rules["max_unreadable_percent"]:
+            raise QualityError(f"{count} of {accepted} values of {name} are unreadable")
+
+
+def _to_observation(version, station, record):
+    values = {name: value for name, value in record.items() if name != "line"}
+    return ClimateObservation(version=version, station=station, **values)
+
+
+def _store_quality(version, findings, report):
+    report["dataset"] = {
+        "identifier": version.dataset.identifier,
+        "version": version.number,
+        "source_sha256": version.sha256,
+        "observation_file": version.observation_file_name,
+        "observation_file_sha256": version.observation_file_sha256,
+    }
+    records = report["records"]
+    QualityReport.objects.create(
+        version=version,
+        input_records=records["input"],
+        accepted_records=records["accepted"],
+        rejected_records=records["rejected"],
+        records_with_warnings=records["with_warnings"],
+        data=report,
+    )
+    ValidationIssue.objects.bulk_create(
+        (
+            ValidationIssue(
+                version=version,
+                rule=finding.rule,
+                category=finding.category,
+                severity=finding.severity,
+                variable=finding.variable,
+                date_from=finding.date_from,
+                date_to=finding.date_to,
+                line=finding.line,
+                raw_value=finding.raw_value.replace("\x00", "\\x00"),  # not storable as text
+                message=finding.message,
+            )
+            for finding in findings
+        ),
+        batch_size=BATCH_SIZE,
+    )
 
 
 def _skip(run, version):

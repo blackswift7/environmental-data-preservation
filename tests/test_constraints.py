@@ -12,7 +12,7 @@ from apps.datasets.models import Dataset, DatasetVersion
 from apps.ingestion.models import IngestionRun
 from apps.observations.models import ClimateObservation, StationLocation, WeatherStation
 from apps.preservation.models import PreservationPackage, RestoreRun
-from apps.validation.models import ValidationIssue
+from apps.validation.models import QualityReport, ValidationIssue
 
 pytestmark = pytest.mark.django_db
 
@@ -135,13 +135,20 @@ def test_ingestion_run(constraint, status):
     ("constraint", "changes"),
     [
         ("issue_severity_known", {"severity": "bad"}),
+        ("issue_category_known", {"category": "bad"}),
         ("issue_period_valid", {"date_from": DAY, "date_to": BEFORE}),
         ("issue_period_valid", {"date_from": DAY}),
         ("issue_period_valid", {"date_to": DAY}),
     ],
 )
 def test_validation_issue(version, constraint, changes):
-    values = {"version": version, "rule": "r", "severity": "error", "message": "m"} | changes
+    values = {
+        "version": version,
+        "rule": "r",
+        "category": "invalid",
+        "severity": "error",
+        "message": "m",
+    } | changes
     assert_rejected(constraint, ValidationIssue, **values)
 
 
@@ -185,11 +192,21 @@ def test_every_declared_status_is_allowed_by_the_database(version):
     for status in IngestionRun.Status.values:
         IngestionRun.objects.create(station_id="01420", status=status, version=version)
     for severity in ValidationIssue.Severity.values:
-        ValidationIssue.objects.create(version=version, rule="r", severity=severity, message="m")
+        for category in ValidationIssue.Category.values:
+            ValidationIssue.objects.create(
+                version=version, rule="r", category=category, severity=severity, message="m"
+            )
     for status in RestoreRun.Status.values:
         RestoreRun.objects.create(
             package_sha256=SHA, status=status, version=version, original_count=1, restored_count=1
         )
+
+
+def test_quality_report_numbers_must_add_up(version):
+    values = {"version": version, "records_with_warnings": 0, "data": {}, "input_records": 3}
+    assert_rejected(
+        "report_records_add_up", QualityReport, **values, accepted_records=1, rejected_records=1
+    )
 
 
 def test_a_version_with_observations_cannot_be_deleted(version, station):

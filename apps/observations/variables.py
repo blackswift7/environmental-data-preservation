@@ -1,10 +1,12 @@
 """The measured variables of the DWD daily climate dataset (KL).
 
 Descriptions and units follow DESCRIPTION_obsgermany-climate-daily-kl_en.pdf. The number of
-decimals is what the real files contain; see docs/dwd-dataset-findings.md.
+decimals is what the real files contain; see docs/dwd-dataset-findings.md. Precipitation form
+codes, including 9 for missing, follow code_kl.pdf.
 """
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 
 @dataclass(frozen=True)
@@ -14,6 +16,7 @@ class Variable:
     unit: str
     decimals: int
     description: str
+    missing: tuple[Decimal, ...] = (Decimal(-999),)  # source values that mean "no value"
 
 
 VARIABLES = (
@@ -22,7 +25,9 @@ VARIABLES = (
     Variable("FM", "wind_speed_mean", "m/s", 1, "Daily mean of wind velocity"),
     Variable("QN_4", "quality_other", "code", 0, "Quality level of all other variables"),
     Variable("RSK", "precipitation", "mm", 1, "Daily precipitation height"),
-    Variable("RSKF", "precipitation_form", "code", 0, "Precipitation form"),
+    Variable(
+        "RSKF", "precipitation_form", "code", 0, "Precipitation form", (Decimal(-999), Decimal(9))
+    ),
     Variable("SDK", "sunshine_duration", "h", 3, "Daily sunshine duration"),
     Variable("SHK_TAG", "snow_depth", "cm", 1, "Daily snow depth"),
     Variable("NM", "cloud_cover", "1/8", 1, "Daily mean of cloud cover"),

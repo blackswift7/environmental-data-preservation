@@ -104,6 +104,10 @@ DOWNLOAD_MAX_BYTES = env_int("DOWNLOAD_MAX_BYTES", default=20_000_000)
 ARCHIVE_MAX_FILES = env_int("ARCHIVE_MAX_FILES", default=100)
 ARCHIVE_MAX_UNPACKED_BYTES = env_int("ARCHIVE_MAX_UNPACKED_BYTES", default=100_000_000)
 
+QUALITY_RULES_FILE = Path(
+    env_str("QUALITY_RULES_FILE", default=str(BASE_DIR / "apps/validation/rules.toml"))
+)
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

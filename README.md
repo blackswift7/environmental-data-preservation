@@ -13,8 +13,8 @@ restore them.
 
 ## Status
 
-Phases 1 to 3 of 13 are done: the project setup, the ingestion of real DWD archives with
-versioning and integrity checks, and the database design.
+Phases 1 to 4 of 13 are done: the project setup, the ingestion of real DWD archives with
+versioning and integrity checks, the database design, and data quality reports.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ flowchart LR
 | `datasets` | Datasets and versions; research metadata (planned) |
 | `ingestion` | Download, integrity checks and parsing |
 | `observations` | Weather stations, their location history and climate observations |
-| `validation` | Quality rules and reports (planned) |
+| `validation` | Quality rules and reports |
 | `preservation` | RO-Crate export and restoration (planned) |
 | `api` | Read-only REST API (planned) |
 | `dashboard` | Web interface (planned) |
@@ -82,12 +82,29 @@ be changed in `.env`; see `.env.example`.
   values reveal this.
 - **Raw data is kept.** The original ZIP is stored as `raw/<sha256>.zip` in the data volume.
 - **All or nothing.** A version and its observations are stored in one transaction.
-- **Strict.** Damaged archives, unsafe paths, excessive sizes, changed columns and unreadable
-  values stop the ingestion. The reason is recorded in the `IngestionRun`.
+- **Strict about structure.** Damaged archives, unsafe paths, excessive sizes and changed columns
+  stop the ingestion. The reason is recorded in the `IngestionRun`. Problems in single records
+  and values are reported instead; see [Data quality](#data-quality).
 - **Missing values.** `-999` becomes `NULL`. Days without a row in the source get no row here.
 
 The archive format has no signature. The checksum shows that a file has not changed since it was
 downloaded, not that DWD created it; for that, the download relies on HTTPS.
+
+## Data quality
+
+Every version gets a quality report. It separates **missing** values, **invalid** values and
+values that are **unusual** but possible. Nothing is corrected or removed silently: impossible
+values are kept and flagged, and the source text of anything unusable is stored.
+
+```bash
+docker compose exec web python manage.py quality_report --station 01420
+```
+
+Use `--format json` for the machine-readable report and `--number` for an earlier version. The
+rules are in [apps/validation/rules.toml](apps/validation/rules.toml).
+
+[docs/data-quality.md](docs/data-quality.md) defines every metric, rule and transformation, and
+shows results for four real stations.
 
 ## Database
 
@@ -99,6 +116,7 @@ erDiagram
   DatasetVersion ||--o{ StationLocation : describes
   WeatherStation ||--o{ StationLocation : "was located at"
   DatasetVersion |o--o{ IngestionRun : "result of"
+  DatasetVersion ||--o| QualityReport : has
   DatasetVersion ||--o{ ValidationIssue : has
   DatasetVersion ||--o{ PreservationPackage : "exported as"
   PreservationPackage |o--o{ RestoreRun : "restored by"

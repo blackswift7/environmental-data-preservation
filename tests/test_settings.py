@@ -1,6 +1,7 @@
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
+from apps.validation.config import load_rules
 from config.env import env_bool, env_int, env_list, env_str
 
 
@@ -44,3 +45,23 @@ def test_positive_integer_values(monkeypatch):
         monkeypatch.setenv("EXAMPLE", value)
         with pytest.raises(ImproperlyConfigured):
             env_int("EXAMPLE", default=5)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("humidity = {", "humidty = {", "humidty"),
+        ("max_rejected_percent = 1.0", "max_rejected_percent = 101", "between 0 and 100"),
+        ('severity = "error"', 'severity = "fatal"', "fatal"),
+        ("[unusual]", "[rare]", "sections"),
+        ("[ranges]", "[ranges", "TOMLDecodeError"),
+        ("iqr_factor = 3", "", "iqr_factor"),
+    ],
+)
+def test_mistakes_in_the_quality_rules_are_reported(settings, tmp_path, old, new, message):
+    text = settings.QUALITY_RULES_FILE.read_text(encoding="utf-8")
+    assert old in text
+    settings.QUALITY_RULES_FILE = tmp_path / "rules.toml"
+    settings.QUALITY_RULES_FILE.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(ImproperlyConfigured, match=message):
+        load_rules()

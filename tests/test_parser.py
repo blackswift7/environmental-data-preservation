@@ -12,9 +12,17 @@ def parse(rows=ROWS, header=HEADER):
     return parse_observations(observation_text(rows, header), "01420")
 
 
+def rules_found(parsed):
+    return [finding.rule for finding in parsed.findings]
+
+
 def test_values_are_exact_and_typed():
-    first = parse()[0]
+    parsed = parse()
+    first = parsed.records[0]
+    assert parsed.input_count == 3
+    assert parsed.findings == []
     assert first["date"] == date(2020, 1, 1)
+    assert first["line"] == 2
     assert first["humidity"] == Decimal("84.25")
     assert first["sunshine_duration"] == Decimal("1.300")
     assert first["temperature_mean"] == Decimal("-1.2")
@@ -23,7 +31,7 @@ def test_values_are_exact_and_typed():
 
 
 def test_missing_marker_becomes_none_and_zero_stays_zero():
-    first, second, _ = parse()
+    first, second, _ = parse().records
     assert second["wind_gust_max"] is None
     assert second["quality_wind"] is None
     assert second["temperature_ground_min"] is None
@@ -31,31 +39,68 @@ def test_missing_marker_becomes_none_and_zero_stays_zero():
     assert first["precipitation"] == 0
 
 
+def test_nine_means_missing_only_for_the_precipitation_form():
+    row = ROWS[0].replace("0.0;   6;", "9.0;   9;")
+    first = parse([row]).records[0]
+    assert first["precipitation_form"] is None
+    assert first["precipitation"] == 9
+    assert first["quality_other"] == 9
+
+
 @pytest.mark.parametrize(
-    ("old", "new", "message"),
+    ("old", "new", "rule"),
     [
-        ("20200101", "20200230", "invalid date"),
-        ("20200101", "2020011", "invalid date"),
-        ("20200101", "20200102", "duplicate date"),
-        ("1420;", "1421;", "station is not 01420"),
-        ("84.25", "abc", "not a number"),
-        ("84.25", "", "not a number"),
-        ("84.25", "nan", "does not fit"),
-        ("84.25", "84.255", "does not fit"),
-        ("84.25", "10000", "does not fit"),
-        (";eor", ";", "incomplete record"),
-        (";   -9.2;eor", "", "incomplete record"),
+        ("20200101", "20200230", "invalid_date"),
+        ("20200101", "2020011", "invalid_date"),
+        ("1420;", "1421;", "wrong_station"),
+        (";eor", ";", "malformed_record"),
+        (";   -9.2;eor", "", "malformed_record"),
+        (";eor", ";1;eor", "malformed_record"),
     ],
 )
-def test_unexpected_content_is_rejected(old, new, message):
+def test_unusable_record_is_rejected_with_its_text(old, new, rule):
     assert old in ROWS[0]
-    with pytest.raises(ParseError, match=message):
-        parse([ROWS[0].replace(old, new, 1), *ROWS[1:]])
+    bad = ROWS[0].replace(old, new, 1)
+    parsed = parse([bad, *ROWS[1:]])
+    assert rules_found(parsed) == [rule]
+    assert parsed.findings[0].line == 2
+    assert parsed.findings[0].raw_value == bad
+    assert (parsed.input_count, len(parsed.records)) == (3, 2)
 
 
-def test_error_names_the_line():
-    with pytest.raises(ParseError, match="Line 3, UPM"):
-        parse([ROWS[0], ROWS[1].replace("74.00", "x"), ROWS[2]])
+@pytest.mark.parametrize(
+    "text", ["abc", "", "nan", "1e3", "1_0", "84.255", "10000", "8 4", "84,25", "--1"]
+)
+def test_unreadable_value_becomes_none_and_is_reported(text):
+    parsed = parse([ROWS[0].replace("84.25", text), *ROWS[1:]])
+    assert parsed.records[0]["humidity"] is None
+    assert parsed.records[0]["temperature_mean"] == Decimal("-1.2")
+    finding = parsed.findings[0]
+    assert rules_found(parsed) == ["unreadable_value"]
+    assert (finding.variable, finding.line, finding.raw_value) == ("humidity", 2, text)
+    assert parsed.unreadable == {(date(2020, 1, 1), "humidity")}
+
+
+def test_identical_duplicate_keeps_the_first_record():
+    parsed = parse([ROWS[0], *ROWS])
+    assert rules_found(parsed) == ["duplicate_record"]
+    assert parsed.findings[0].line == 3
+    assert parsed.duplicate_count == 1
+    assert [record["line"] for record in parsed.records] == [2, 4, 5]
+
+
+def test_conflicting_records_are_all_rejected():
+    other = ROWS[0].replace("-1.2;", "-1.3;")
+    parsed = parse([ROWS[0], ROWS[0], other, *ROWS[1:]])
+    assert rules_found(parsed) == ["conflicting_record"] * 3
+    assert parsed.duplicate_count == 2
+    assert [record["date"].day for record in parsed.records] == [2, 3]
+
+
+def test_records_are_sorted_by_date():
+    parsed = parse(reversed(ROWS))
+    assert [record["date"].day for record in parsed.records] == [1, 2, 3]
+    assert [record["line"] for record in parsed.records] == [4, 3, 2]
 
 
 def test_changed_columns_are_rejected():

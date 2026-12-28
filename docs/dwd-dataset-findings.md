@@ -79,8 +79,26 @@ On 5,500 days `RSK` is 0 while `RSKF` is not 0. This is not treated as an error.
 - **Values are stored as `NUMERIC`, not floating point**, so a restore can be compared exactly.
 - **Versions are identified by checksum**, not by file name or date.
 
-## Open questions
+## Open question
 
-- The DWD description does not define `-999` for the measured variables. It is inferred from the
-  match with `Metadaten_Fehldaten`.
-- The description does not explain the `RSKF` codes. An official source is needed before Phase 4.
+- The description of the daily dataset does not define `-999` for the measured variables. The
+  official format of the related subdaily data (`formate_kl.html`) lists `-999` as the missing
+  value of several of the same variables, but `-99` or `9` for others. In this archive, only
+  `-999` occurs, and its counts match `Metadaten_Fehldaten`.
+
+## Precipitation form codes
+
+From DWD's `code_kl.pdf`, in the directory of the
+[subdaily standard format](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/standard_format/):
+
+| Code | Meaning |
+|---|---|
+| 0 | No precipitation |
+| 1 | Rain only (historical data before 1979) |
+| 4 | Precipitation reported, form unknown |
+| 6 | Rain only |
+| 7 | Snow only |
+| 8 | Rain and snow, or sleet |
+| 9 | Missing |
+
+Hail, snow grains and graupel count as rain until December 1985 and as snow from January 1986.

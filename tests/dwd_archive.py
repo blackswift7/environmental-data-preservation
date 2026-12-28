@@ -2,6 +2,7 @@
 
 import io
 import zipfile
+from datetime import date, timedelta
 
 URL_DIRECTORY = (
     "https://opendata.dwd.de/climate_environment/CDC/observations_germany/"
@@ -35,6 +36,12 @@ GEOGRAPHY = (
 
 def observation_text(rows=ROWS, header=HEADER):
     return "\r\n".join([header, *rows, ""]).encode("latin-1")
+
+
+def make_rows(count):
+    """Return valid rows for consecutive days from 2020-01-01."""
+    days = (date(2020, 1, 1) + timedelta(days=number) for number in range(count))
+    return [ROWS[0].replace("20200101", f"{day:%Y%m%d}") for day in days]
 
 
 def build_archive(text=None, geography=GEOGRAPHY, extra=()):

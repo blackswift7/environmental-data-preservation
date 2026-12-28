@@ -13,6 +13,7 @@ erDiagram
   DatasetVersion ||--o{ StationLocation : describes
   WeatherStation ||--o{ StationLocation : "was located at"
   DatasetVersion |o--o{ IngestionRun : "result of"
+  DatasetVersion ||--o| QualityReport : has
   DatasetVersion ||--o{ ValidationIssue : has
   DatasetVersion ||--o{ PreservationPackage : "exported as"
   PreservationPackage |o--o{ RestoreRun : "restored by"
@@ -60,10 +61,19 @@ erDiagram
     text status
     text error
   }
+  QualityReport {
+    bigint id PK
+    bigint version_id FK, UK
+    int input_records
+    int accepted_records
+    int rejected_records
+    json data
+  }
   ValidationIssue {
     bigint id PK
     bigint version_id FK
     text rule
+    text category
     text severity
     date date_from
     date date_to
@@ -84,7 +94,7 @@ erDiagram
   }
 ```
 
-`ValidationIssue`, `PreservationPackage` and `RestoreRun` are defined but not filled yet.
+`PreservationPackage` and `RestoreRun` are defined but not filled yet.
 
 ## Decisions
 
@@ -129,7 +139,8 @@ apply to all code. `tests/test_constraints.py` breaks every named constraint on 
 | `StationLocation` | One entry per start date; possible coordinates; end not before start |
 | `ClimateObservation` | One row per version, station and day |
 | `IngestionRun` | Known status; `succeeded` and `skipped` need a version |
-| `ValidationIssue` | Known severity; complete period, end not before start |
+| `QualityReport` | One per version; accepted and rejected records add up to the input |
+| `ValidationIssue` | Known category and severity; complete period, end not before start |
 | `PreservationPackage` | Unique, valid SHA-256; not empty |
 | `RestoreRun` | Known status; success needs a version and counts; a package succeeds only once |
 

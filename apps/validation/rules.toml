@@ -1,0 +1,68 @@
+# Data quality rules. Names are the field names in apps/observations/variables.py, units too.
+# The rules used for a version are stored in its quality report.
+# Sources and reasons: docs/data-quality.md
+
+# More than this suggests a changed file format, so the whole ingestion stops.
+max_rejected_percent = 1.0    # of all records
+max_unreadable_percent = 1.0  # of the values of one variable
+
+# Values outside these limits are errors. They are kept and flagged, not changed.
+[ranges]
+temperature_mean = { min = -50, max = 50 }
+temperature_max = { min = -50, max = 50 }
+temperature_min = { min = -50, max = 50 }
+temperature_ground_min = { min = -50, max = 50 }
+precipitation = { min = 0, max = 500 }
+snow_depth = { min = 0, max = 999 }
+humidity = { min = 0, max = 100 }
+cloud_cover = { min = 0, max = 8 }
+sunshine_duration = { min = 0, max = 24 }
+vapor_pressure = { min = 0, max = 99.9 }
+pressure = { min = 0, max = 1100 }
+wind_gust_max = { min = 0, max = 99.9 }
+wind_speed_mean = { min = 0, max = 99.9 }
+
+# Codes that DWD defines.
+[codes]
+precipitation_form = [0, 1, 4, 6, 7, 8]
+quality_wind = [1, 2, 3, 5, 7, 8, 9, 10]
+quality_other = [1, 2, 3, 5, 7, 8, 9, 10]
+
+# On one day, "lower" must not be greater than "upper".
+[[order]]
+lower = "temperature_min"
+upper = "temperature_max"
+severity = "error"
+
+[[order]]
+lower = "wind_speed_mean"
+upper = "wind_gust_max"
+severity = "error"
+
+# The mean is calculated from a few readings and other hours than minimum and maximum, so a
+# contradiction is possible.
+[[order]]
+lower = "temperature_min"
+upper = "temperature_mean"
+severity = "warning"
+
+[[order]]
+lower = "temperature_mean"
+upper = "temperature_max"
+severity = "warning"
+
+# Possible but rare values: further than iqr_factor times the interquartile range from the
+# quartiles of the same calendar month. Unsuitable for precipitation and snow, which are zero on
+# most days.
+[unusual]
+iqr_factor = 3
+min_values_per_month = 100
+variables = [
+  "temperature_mean",
+  "temperature_max",
+  "temperature_min",
+  "temperature_ground_min",
+  "pressure",
+  "vapor_pressure",
+  "humidity",
+]
