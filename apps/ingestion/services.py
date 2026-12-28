@@ -12,7 +12,7 @@ from django.db.models import Max
 from django.utils import timezone
 
 from apps.datasets.models import Dataset, DatasetVersion
-from apps.ingestion.archive import read_observation_file
+from apps.ingestion.archive import read_archive
 from apps.ingestion.download import (
     check_archive_url,
     download,
@@ -21,8 +21,8 @@ from apps.ingestion.download import (
 )
 from apps.ingestion.errors import ArchiveError, IngestionError
 from apps.ingestion.models import IngestionRun
-from apps.ingestion.parser import parse_observations
-from apps.observations.models import ClimateObservation, WeatherStation
+from apps.ingestion.parser import parse_locations, parse_observations
+from apps.observations.models import ClimateObservation, StationLocation, WeatherStation
 
 logger = logging.getLogger(__name__)
 
@@ -84,8 +84,9 @@ def _ingest(run, url, client):
             _preserve(file, result.sha256)  # puts the raw file back if it was lost
             _skip(run, existing)
             return
-        name, content = read_observation_file(file.name)
-        rows = parse_observations(content, run.station_id)
+        contents = read_archive(file.name)
+        rows = parse_observations(contents.observations, run.station_id)
+        locations = parse_locations(contents.geography, run.station_id)
         raw_path = _preserve(file, result.sha256)
 
     with transaction.atomic():
@@ -110,11 +111,14 @@ def _ingest(run, url, client):
             source_url=url,
             source_last_modified=result.last_modified,
             downloaded_at=result.finished_at,
-            observation_file_name=name,
-            observation_file_sha256=hashlib.sha256(content).hexdigest(),
+            observation_file_name=contents.observation_file_name,
+            observation_file_sha256=hashlib.sha256(contents.observations).hexdigest(),
             observation_count=len(rows),
         )
         station, _ = WeatherStation.objects.get_or_create(station_id=run.station_id)
+        StationLocation.objects.bulk_create(
+            StationLocation(version=version, station=station, **location) for location in locations
+        )
         ClimateObservation.objects.bulk_create(
             (ClimateObservation(version=version, station=station, **row) for row in rows),
             batch_size=BATCH_SIZE,

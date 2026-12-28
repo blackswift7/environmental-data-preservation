@@ -24,15 +24,25 @@ ROWS = (
     " 1012.10;   -1.4;   85.00;    3.2;   -7.3;   -9.8;eor",
 )
 
+GEOGRAPHY_NAME = "Metadaten_Geographie_01420.txt"
+# The first name has an umlaut, which DWD encodes as ISO-8859-1.
+GEOGRAPHY = (
+    "Stations_id;Stationshoehe;Geogr.Breite;Geogr.Laenge;von_datum;bis_datum;Stationsname\n"
+    "  1420;  112.00; 50.0449;  8.5979;19840701;20141021;Müsterstadt\n"
+    "  1420;   99.70; 50.0259;  8.5213;20141022;        ;Frankfurt/Main\n"
+).encode("latin-1")
+
 
 def observation_text(rows=ROWS, header=HEADER):
     return "\r\n".join([header, *rows, ""]).encode("latin-1")
 
 
-def build_archive(text=None, extra=(("Metadaten_Geographie_01420.txt", b"x"),)):
+def build_archive(text=None, geography=GEOGRAPHY, extra=()):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(OBSERVATION_NAME, observation_text() if text is None else text)
+        if geography is not None:
+            archive.writestr(GEOGRAPHY_NAME, geography)
         for name, content in extra:
             archive.writestr(name, content)
     return buffer.getvalue()

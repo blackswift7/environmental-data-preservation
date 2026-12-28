@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 
 from apps.datasets.models import DatasetVersion
 
@@ -31,6 +32,16 @@ class IngestionRun(models.Model):
 
     class Meta:
         ordering = ["-started_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["running", "succeeded", "skipped", "failed"]),
+                name="ingestion_status_known",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status__in=["succeeded", "skipped"]) | Q(version__isnull=False),
+                name="ingestion_success_has_version",
+            ),
+        ]
 
     def __str__(self):
         return f"Run {self.pk} ({self.status})"

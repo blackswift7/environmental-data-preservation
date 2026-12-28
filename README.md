@@ -13,8 +13,8 @@ restore them.
 
 ## Status
 
-Phases 1 and 2 of 13 are done: the project setup, and the ingestion of real DWD archives into
-PostgreSQL with versioning and integrity checks.
+Phases 1 to 3 of 13 are done: the project setup, the ingestion of real DWD archives with
+versioning and integrity checks, and the database design.
 
 ## Architecture
 
@@ -32,7 +32,7 @@ flowchart LR
 |---|---|
 | `datasets` | Datasets and versions; research metadata (planned) |
 | `ingestion` | Download, integrity checks and parsing |
-| `observations` | Weather stations and climate observations |
+| `observations` | Weather stations, their location history and climate observations |
 | `validation` | Quality rules and reports (planned) |
 | `preservation` | RO-Crate export and restoration (planned) |
 | `api` | Read-only REST API (planned) |
@@ -88,6 +88,25 @@ be changed in `.env`; see `.env.example`.
 
 The archive format has no signature. The checksum shows that a file has not changed since it was
 downloaded, not that DWD created it; for that, the download relies on HTTPS.
+
+## Database
+
+```mermaid
+erDiagram
+  Dataset ||--o{ DatasetVersion : has
+  DatasetVersion ||--o{ ClimateObservation : contains
+  WeatherStation ||--o{ ClimateObservation : measures
+  DatasetVersion ||--o{ StationLocation : describes
+  WeatherStation ||--o{ StationLocation : "was located at"
+  DatasetVersion |o--o{ IngestionRun : "result of"
+  DatasetVersion ||--o{ ValidationIssue : has
+  DatasetVersion ||--o{ PreservationPackage : "exported as"
+  PreservationPackage |o--o{ RestoreRun : "restored by"
+  DatasetVersion |o--o{ RestoreRun : "restored as"
+```
+
+[docs/database-design.md](docs/database-design.md) explains the decisions, the constraints and the
+measured choice of indexes.
 
 ## Development
 

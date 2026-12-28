@@ -3,6 +3,7 @@
 import re
 import zipfile
 import zlib
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from django.conf import settings
@@ -10,23 +11,39 @@ from django.conf import settings
 from apps.ingestion.errors import ArchiveError
 
 OBSERVATION_FILE = re.compile(r"produkt_klima_tag_[0-9]{8}_[0-9]{8}_[0-9]{5}\.txt")
+GEOGRAPHY_FILE = re.compile(r"Metadaten_Geographie_[0-9]{5}\.txt")
 SUPPORTED_COMPRESSION = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 
 
-def read_observation_file(path):
-    """Return (name, content) of the observation file after checking the whole archive."""
+@dataclass(frozen=True)
+class ArchiveContents:
+    observation_file_name: str
+    observations: bytes
+    geography: bytes
+
+
+def read_archive(path):
+    """Return the files that are needed, after checking the whole archive."""
     try:
         with zipfile.ZipFile(path) as archive:
             _check_members(archive.infolist())
             corrupt = archive.testzip()
             if corrupt:
                 raise ArchiveError(f"Checksum error inside the archive: {corrupt}")
-            names = [name for name in archive.namelist() if OBSERVATION_FILE.fullmatch(name)]
-            if len(names) != 1:
-                raise ArchiveError(f"Expected one observation file, found {len(names)}")
-            return names[0], archive.read(names[0])
+            observation_name = _find_one(archive, OBSERVATION_FILE, "observation")
+            geography_name = _find_one(archive, GEOGRAPHY_FILE, "geography")
+            return ArchiveContents(
+                observation_name, archive.read(observation_name), archive.read(geography_name)
+            )
     except (zipfile.BadZipFile, zlib.error, EOFError) as error:
         raise ArchiveError(f"Not a readable ZIP archive: {error}") from error
+
+
+def _find_one(archive, pattern, label):
+    names = [name for name in archive.namelist() if pattern.fullmatch(name)]
+    if len(names) != 1:
+        raise ArchiveError(f"Expected one {label} file, found {len(names)}")
+    return names[0]
 
 
 def _check_members(members):

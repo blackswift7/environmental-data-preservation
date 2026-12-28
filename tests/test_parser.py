@@ -2,10 +2,10 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from dwd_archive import HEADER, ROWS, observation_text
+from dwd_archive import GEOGRAPHY, HEADER, ROWS, observation_text
 
 from apps.ingestion.errors import ParseError
-from apps.ingestion.parser import parse_observations
+from apps.ingestion.parser import parse_locations, parse_observations
 
 
 def parse(rows=ROWS, header=HEADER):
@@ -72,3 +72,34 @@ def test_other_files_are_rejected(content):
 def test_file_without_records_is_rejected():
     with pytest.raises(ParseError, match="no records"):
         parse(rows=[])
+
+
+def test_locations_are_parsed_with_open_end_and_umlaut():
+    first, last = parse_locations(GEOGRAPHY, "01420")
+    assert first["name"] == "Müsterstadt"
+    assert first["valid_to"] == date(2014, 10, 21)
+    assert last == {
+        "name": "Frankfurt/Main",
+        "latitude": Decimal("50.0259"),
+        "longitude": Decimal("8.5213"),
+        "elevation": Decimal("99.70"),
+        "valid_from": date(2014, 10, 22),
+        "valid_to": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        (b"20141022", b"        ", "Line 3: invalid date"),
+        (b"20141021", b"unknown ", "Line 2: invalid date"),
+        (b"50.0259", b"50.02591", "Geogr.Breite"),
+        (b"Frankfurt/Main", b"", "no station name"),
+        (b" 1420;   99", b" 1421;   99", "station is not 01420"),
+        (b"bis_datum", b"bis", "Columns changed"),
+    ],
+)
+def test_unexpected_geography_is_rejected(old, new, message):
+    assert old in GEOGRAPHY
+    with pytest.raises(ParseError, match=message):
+        parse_locations(GEOGRAPHY.replace(old, new), "01420")

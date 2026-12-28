@@ -1,18 +1,26 @@
 import pytest
-from dwd_archive import OBSERVATION_NAME, build_archive, observation_text
+from dwd_archive import GEOGRAPHY, OBSERVATION_NAME, build_archive, observation_text
 
-from apps.ingestion.archive import read_observation_file
+from apps.ingestion.archive import read_archive
 from apps.ingestion.errors import ArchiveError
 
 
 def read(tmp_path, content):
     path = tmp_path / "archive.zip"
     path.write_bytes(content)
-    return read_observation_file(path)
+    return read_archive(path)
 
 
-def test_observation_file_is_found(tmp_path):
-    assert read(tmp_path, build_archive()) == (OBSERVATION_NAME, observation_text())
+def test_needed_files_are_found(tmp_path):
+    contents = read(tmp_path, build_archive())
+    assert contents.observation_file_name == OBSERVATION_NAME
+    assert contents.observations == observation_text()
+    assert contents.geography == GEOGRAPHY
+
+
+def test_archive_without_station_geography_is_rejected(tmp_path):
+    with pytest.raises(ArchiveError, match="one geography file, found 0"):
+        read(tmp_path, build_archive(geography=None))
 
 
 @pytest.mark.parametrize(

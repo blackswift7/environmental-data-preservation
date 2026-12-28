@@ -1,4 +1,7 @@
 from django.db import models
+from django.db.models import Q
+
+from apps.datasets.constraints import sha256_check
 
 
 class Dataset(models.Model):
@@ -41,6 +44,13 @@ class DatasetVersion(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["dataset", "number"], name="unique_version_number"),
             models.UniqueConstraint(fields=["dataset", "sha256"], name="unique_version_checksum"),
+            sha256_check("sha256", "version_sha256_valid"),
+            sha256_check("observation_file_sha256", "version_observation_sha256_valid"),
+            models.CheckConstraint(condition=Q(number__gt=0), name="version_number_positive"),
+            models.CheckConstraint(condition=Q(file_size__gt=0), name="version_file_not_empty"),
+            models.CheckConstraint(
+                condition=Q(observation_count__gt=0), name="version_has_observations"
+            ),
         ]
 
     def __str__(self):

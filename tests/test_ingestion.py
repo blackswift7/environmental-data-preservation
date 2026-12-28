@@ -6,13 +6,14 @@ from unittest.mock import patch
 import httpx
 import pytest
 from django.core.management import CommandError, call_command
-from dwd_archive import ARCHIVE_URL, ROWS, build_archive, observation_text
+from django.db.models import QuerySet
+from dwd_archive import ARCHIVE_URL, GEOGRAPHY, ROWS, build_archive, observation_text
 
 from apps.datasets.models import Dataset, DatasetVersion
 from apps.ingestion.errors import ArchiveError, IngestionError
 from apps.ingestion.models import IngestionRun
 from apps.ingestion.services import ingest_station
-from apps.observations.models import ClimateObservation, WeatherStation
+from apps.observations.models import ClimateObservation, StationLocation, WeatherStation
 
 pytestmark = pytest.mark.django_db
 
@@ -41,6 +42,7 @@ def test_first_ingestion_stores_everything(settings):
     assert version.source_url == ARCHIVE_URL
     assert (settings.DATA_DIR / version.raw_path).read_bytes() == content
     assert WeatherStation.objects.get().station_id == "01420"
+    assert version.station_locations.count() == 2
     observation = ClimateObservation.objects.get(date="2020-01-02")
     assert observation.pressure == Decimal("1014.45")
     assert observation.wind_gust_max is None
@@ -69,22 +71,28 @@ def test_changed_archive_becomes_a_new_version(settings):
 
 def test_new_archive_with_the_same_observations_is_recognizable():
     first = ingest(build_archive()).version
-    second = ingest(build_archive(extra=[("Metadaten_Geographie_01420.txt", b"new")])).version
+    second = ingest(build_archive(geography=GEOGRAPHY.replace(b"99.70", b"99.80"))).version
     assert first.sha256 != second.sha256
     assert first.observation_file_sha256 == second.observation_file_sha256
+    # The corrected history does not change what the earlier version says.
+    assert first.station_locations.get(valid_to=None).elevation == Decimal("99.70")
+    assert second.station_locations.get(valid_to=None).elevation == Decimal("99.80")
 
 
 def test_failure_while_storing_leaves_no_partial_version():
-    original = ClimateObservation.objects.bulk_create
+    original = QuerySet.bulk_create
 
-    def store_then_fail(*args, **kwargs):
-        original(*args, **kwargs)
-        raise RuntimeError("connection lost")
+    def fail_after_observations(queryset, *args, **kwargs):
+        result = original(queryset, *args, **kwargs)
+        if queryset.model is ClimateObservation:
+            raise RuntimeError("connection lost")
+        return result
 
-    with patch.object(type(ClimateObservation.objects), "bulk_create", side_effect=store_then_fail):
+    with patch.object(QuerySet, "bulk_create", fail_after_observations):
         with pytest.raises(RuntimeError):
             ingest(build_archive())
     assert ClimateObservation.objects.count() == 0
+    assert StationLocation.objects.count() == 0
     assert DatasetVersion.objects.count() == 0
     run = IngestionRun.objects.get()
     assert (run.status, run.error) == ("failed", "RuntimeError: connection lost")
