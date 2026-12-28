@@ -55,3 +55,21 @@ class DatasetVersion(models.Model):
 
     def __str__(self):
         return f"{self.dataset} v{self.number}"
+
+
+class DatasetMetadata(models.Model):
+    """The description of one dataset version, written when the version is stored."""
+
+    version = models.OneToOneField(
+        DatasetVersion, on_delete=models.PROTECT, related_name="metadata"
+    )
+    jsonld = models.JSONField(help_text="schema.org description with provenance")
+    data_dictionary = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["version"]
+        verbose_name_plural = "dataset metadata"
+
+    def __str__(self):
+        return f"Metadata of {self.version}"

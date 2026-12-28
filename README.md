@@ -13,8 +13,8 @@ restore them.
 
 ## Status
 
-Phases 1 to 4 of 13 are done: the project setup, the ingestion of real DWD archives with
-versioning and integrity checks, the database design, and data quality reports.
+Phases 1 to 5 of 13 are done: the project setup, the ingestion of real DWD archives with
+versioning and integrity checks, the database design, data quality reports, and research metadata with provenance.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ flowchart LR
 
 | Application | Responsibility |
 |---|---|
-| `datasets` | Datasets and versions; research metadata (planned) |
+| `datasets` | Datasets, versions, research metadata and provenance |
 | `ingestion` | Download, integrity checks and parsing |
 | `observations` | Weather stations, their location history and climate observations |
 | `validation` | Quality rules and reports |
@@ -106,6 +106,23 @@ rules are in [apps/validation/rules.toml](apps/validation/rules.toml).
 [docs/data-quality.md](docs/data-quality.md) defines every metric, rule and transformation, and
 shows results for four real stations.
 
+## Metadata and provenance
+
+Every version is described with [schema.org](https://schema.org/) terms in JSON-LD: source,
+license, attribution, coverage, variables, quality summary, and how the data was downloaded,
+converted and checked. A data dictionary explains each column, including how DWD measured it in
+different periods.
+
+```bash
+docker compose exec web python manage.py dataset_metadata --station 01420
+```
+
+```bash
+docker compose exec web python manage.py dataset_metadata --station 01420 --show dictionary-csv
+```
+
+[docs/metadata.md](docs/metadata.md) lists the origin and the limits of each field.
+
 ## Database
 
 ```mermaid
@@ -116,6 +133,7 @@ erDiagram
   DatasetVersion ||--o{ StationLocation : describes
   WeatherStation ||--o{ StationLocation : "was located at"
   DatasetVersion |o--o{ IngestionRun : "result of"
+  DatasetVersion ||--o| DatasetMetadata : "described by"
   DatasetVersion ||--o| QualityReport : has
   DatasetVersion ||--o{ ValidationIssue : has
   DatasetVersion ||--o{ PreservationPackage : "exported as"
@@ -169,7 +187,10 @@ uv pip compile --universal --python-version 3.12 --upgrade requirements/dev.in -
 Data: Deutscher Wetterdienst (DWD), Climate Data Center,
 [daily station observations for Germany](https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/historical/),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No DWD data is stored in
-this repository.
+this repository. When you use or pass on the data, include the attribution that DWD
+[asks for](https://www.dwd.de/DE/service/rechtliche_hinweise/vorlagen_quellenangabe.html):
+
+> Quelle: Deutscher Wetterdienst
 
 [docs/dwd-dataset-findings.md](docs/dwd-dataset-findings.md) describes the format, units, missing
 values and open questions.

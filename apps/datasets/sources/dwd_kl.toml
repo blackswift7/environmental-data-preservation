@@ -1,0 +1,61 @@
+# Facts about the source, taken from official DWD documents. Do not add anything that a linked
+# document does not say.
+
+title = "Daily climate observations of DWD station {station_id}, {station_name}"
+description = """\
+Daily observations of temperature, precipitation, wind, sunshine, snow, cloud cover, pressure \
+and humidity at the station {station_name} of Deutscher Wetterdienst (DWD), taken from the \
+quality-controlled historical part of the DWD dataset "{collection}". Values were \
+not corrected or rounded. The file format was converted, and markers for missing values were \
+replaced by empty values. This copy was made by an independent educational project that is not affiliated \
+with DWD."""
+keywords = ["climate", "weather station", "daily observations", "Germany"]
+
+[provider]
+name = "Deutscher Wetterdienst"
+abbreviation = "DWD"
+url = "https://www.dwd.de/"
+
+[license]
+name = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+url = "https://creativecommons.org/licenses/by/4.0/"
+stated_in = "https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.pdf"
+
+[attribution]
+# The wording DWD asks for, also after a change of the data format.
+text = "Quelle: Deutscher Wetterdienst"
+stated_in = "https://www.dwd.de/DE/service/rechtliche_hinweise/vorlagen_quellenangabe.html"
+
+[collection]
+name = "Daily station observations (temperature, pressure, precipitation, sunshine duration, etc.) for Germany"
+version = "v24.3"
+identifier = "urn:wmo:md:de-dwd-cdc:obsgermany-climate-daily-kl"
+url = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/historical/"
+description_document = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/DESCRIPTION_obsgermany-climate-daily-kl_en.pdf"
+coordinate_system = "WGS 84 (EPSG:4326)"
+
+# Used by the data dictionary. Translated from code_kl.pdf.
+[codes.precipitation_form]
+stated_in = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/subdaily/standard_format/code_kl.pdf"
+note = "Hail, snow grains and graupel count as rain until December 1985 and as snow from January 1986."
+[codes.precipitation_form.meanings]
+0 = "No precipitation"
+1 = "Rain only (historical data before 1979)"
+4 = "Precipitation reported, form unknown"
+6 = "Rain only"
+7 = "Snow only"
+8 = "Rain and snow, or sleet"
+
+# From the description document of the collection.
+[codes.quality]
+stated_in = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/kl/DESCRIPTION_obsgermany-climate-daily-kl_en.pdf"
+note = "Data up to 1980 can reach at most level 5, later data level 10."
+[codes.quality.meanings]
+1 = "Only formal control"
+2 = "Controlled with individually defined criteria"
+3 = "Automatic control and correction"
+5 = "Historic, subjective procedures"
+7 = "Second control done, before correction"
+8 = "Quality control outside routine"
+9 = "Not all parameters corrected"
+10 = "Quality control finished, all corrections finished"

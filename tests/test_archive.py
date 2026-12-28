@@ -1,5 +1,5 @@
 import pytest
-from dwd_archive import GEOGRAPHY, OBSERVATION_NAME, build_archive, observation_text
+from dwd_archive import GEOGRAPHY, OBSERVATION_NAME, build_archive, observation_text, parameter_text
 
 from apps.ingestion.archive import read_archive
 from apps.ingestion.errors import ArchiveError
@@ -16,6 +16,7 @@ def test_needed_files_are_found(tmp_path):
     assert contents.observation_file_name == OBSERVATION_NAME
     assert contents.observations == observation_text()
     assert contents.geography == GEOGRAPHY
+    assert contents.parameters == parameter_text()
 
 
 def test_archive_without_station_geography_is_rejected(tmp_path):

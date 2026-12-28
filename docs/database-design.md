@@ -13,6 +13,7 @@ erDiagram
   DatasetVersion ||--o{ StationLocation : describes
   WeatherStation ||--o{ StationLocation : "was located at"
   DatasetVersion |o--o{ IngestionRun : "result of"
+  DatasetVersion ||--o| DatasetMetadata : "described by"
   DatasetVersion ||--o| QualityReport : has
   DatasetVersion ||--o{ ValidationIssue : has
   DatasetVersion ||--o{ PreservationPackage : "exported as"
@@ -60,6 +61,12 @@ erDiagram
     bigint version_id FK "empty when failed"
     text status
     text error
+  }
+  DatasetMetadata {
+    bigint id PK
+    bigint version_id FK, UK
+    json jsonld
+    json data_dictionary
   }
   QualityReport {
     bigint id PK
@@ -139,6 +146,7 @@ apply to all code. `tests/test_constraints.py` breaks every named constraint on 
 | `StationLocation` | One entry per start date; possible coordinates; end not before start |
 | `ClimateObservation` | One row per version, station and day |
 | `IngestionRun` | Known status; `succeeded` and `skipped` need a version |
+| `DatasetMetadata` | One per version |
 | `QualityReport` | One per version; accepted and rejected records add up to the input |
 | `ValidationIssue` | Known category and severity; complete period, end not before start |
 | `PreservationPackage` | Unique, valid SHA-256; not empty |

@@ -18,6 +18,11 @@ class Variable:
     description: str
     missing: tuple[Decimal, ...] = (Decimal(-999),)  # source values that mean "no value"
 
+    @property
+    def quality_field(self):
+        """The variable that holds the quality level of this one."""
+        return "quality_wind" if self.column in ("FX", "FM") else "quality_other"
+
 
 VARIABLES = (
     Variable("QN_3", "quality_wind", "code", 0, "Quality level of the wind variables"),

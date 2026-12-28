@@ -8,7 +8,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.utils import timezone
 
-from apps.datasets.models import Dataset, DatasetVersion
+from apps.datasets.models import Dataset, DatasetMetadata, DatasetVersion
 from apps.ingestion.models import IngestionRun
 from apps.observations.models import ClimateObservation, StationLocation, WeatherStation
 from apps.preservation.models import PreservationPackage, RestoreRun
@@ -200,6 +200,12 @@ def test_every_declared_status_is_allowed_by_the_database(version):
         RestoreRun.objects.create(
             package_sha256=SHA, status=status, version=version, original_count=1, restored_count=1
         )
+
+
+def test_one_metadata_document_per_version(version):
+    values = {"version": version, "jsonld": {}, "data_dictionary": {}}
+    DatasetMetadata.objects.create(**values)
+    assert_rejected("version_id", DatasetMetadata, **values)
 
 
 def test_quality_report_numbers_must_add_up(version):

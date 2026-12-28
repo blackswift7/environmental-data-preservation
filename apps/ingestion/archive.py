@@ -12,6 +12,7 @@ from apps.ingestion.errors import ArchiveError
 
 OBSERVATION_FILE = re.compile(r"produkt_klima_tag_[0-9]{8}_[0-9]{8}_[0-9]{5}\.txt")
 GEOGRAPHY_FILE = re.compile(r"Metadaten_Geographie_[0-9]{5}\.txt")
+PARAMETER_FILE = re.compile(r"Metadaten_Parameter_klima_tag_[0-9]{5}\.txt")
 SUPPORTED_COMPRESSION = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
 
 
@@ -20,6 +21,7 @@ class ArchiveContents:
     observation_file_name: str
     observations: bytes
     geography: bytes
+    parameters: bytes
 
 
 def read_archive(path):
@@ -32,8 +34,12 @@ def read_archive(path):
                 raise ArchiveError(f"Checksum error inside the archive: {corrupt}")
             observation_name = _find_one(archive, OBSERVATION_FILE, "observation")
             geography_name = _find_one(archive, GEOGRAPHY_FILE, "geography")
+            parameter_name = _find_one(archive, PARAMETER_FILE, "parameter")
             return ArchiveContents(
-                observation_name, archive.read(observation_name), archive.read(geography_name)
+                observation_name,
+                archive.read(observation_name),
+                archive.read(geography_name),
+                archive.read(parameter_name),
             )
     except (zipfile.BadZipFile, zlib.error, EOFError) as error:
         raise ArchiveError(f"Not a readable ZIP archive: {error}") from error

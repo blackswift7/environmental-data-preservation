@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.datasets.models import Dataset, DatasetVersion
+from apps.datasets.models import Dataset, DatasetMetadata, DatasetVersion
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -25,3 +25,9 @@ class DatasetAdmin(ReadOnlyAdmin):
 class DatasetVersionAdmin(ReadOnlyAdmin):
     list_display = ["dataset", "number", "observation_count", "sha256", "downloaded_at"]
     list_select_related = ["dataset"]
+
+
+@admin.register(DatasetMetadata)
+class DatasetMetadataAdmin(ReadOnlyAdmin):
+    list_display = ["version", "created_at"]
+    list_select_related = ["version__dataset"]

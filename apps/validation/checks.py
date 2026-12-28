@@ -12,14 +12,14 @@ import pandas as pd
 from apps.observations.variables import VARIABLES
 from apps.validation.findings import Finding
 
+# For each quality level, the variables that it describes.
 QUALITY_FIELDS = {
-    "quality_wind": ["wind_gust_max", "wind_speed_mean"],
-    "quality_other": [
+    level: [
         variable.field
         for variable in VARIABLES
-        if variable.field
-        not in ("quality_wind", "quality_other", "wind_gust_max", "wind_speed_mean")
-    ],
+        if variable.quality_field == level and not variable.field.startswith("quality_")
+    ]
+    for level in ("quality_wind", "quality_other")
 }
 
 

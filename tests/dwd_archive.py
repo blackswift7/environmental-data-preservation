@@ -34,6 +34,31 @@ GEOGRAPHY = (
 ).encode("latin-1")
 
 
+PARAMETER_NAME = "Metadaten_Parameter_klima_tag_01420.txt"
+
+
+def parameter_text():
+    """One period per measured variable, and two for the mean temperature."""
+    units = {
+        "FX": "m/sec", "FM": "m/sec", "RSK": "mm", "RSKF": "numerischer Code", "SDK": "Stunde",
+        "SHK_TAG": "cm", "NM": "Achtel", "VPM": "hpa", "PM": "hpa", "TMK": "°C", "UPM": "%",
+        "TXK": "°C", "TNK": "°C", "TGK": "°C",
+    }  # fmt: skip
+    periods = [("20010401", "20260418", name, unit, "Quelle 2") for name, unit in units.items()]
+    periods.insert(0, ("19350701", "20010331", "TMK", "°C", "Quelle 1"))
+    lines = [
+        f"1420;{start};{end};Frankfurt/Main;{name};Beschreibung {name};{unit};{origin};"
+        "Verfahren;;;eor;"
+        for start, end, name, unit, origin in periods
+    ]
+    header = (
+        "Stations_ID;Von_Datum;Bis_Datum;Stationsname;Parameter;Parameterbeschreibung;Einheit;"
+        "Datenquelle (Strukturversion=SV);Zusatz-Info;Besonderheiten;Literaturhinweis;eor;"
+    )
+    footer = ["Legende: FT  = Folgetag; GZ = Gesetzliche Zeit", "generiert: 17.06.2026 --"]
+    return "\r\n".join([header, *lines, *footer, ""]).encode("latin-1")
+
+
 def observation_text(rows=ROWS, header=HEADER):
     return "\r\n".join([header, *rows, ""]).encode("latin-1")
 
@@ -44,12 +69,13 @@ def make_rows(count):
     return [ROWS[0].replace("20200101", f"{day:%Y%m%d}") for day in days]
 
 
-def build_archive(text=None, geography=GEOGRAPHY, extra=()):
+def build_archive(text=None, geography=GEOGRAPHY, parameters=None, extra=()):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(OBSERVATION_NAME, observation_text() if text is None else text)
         if geography is not None:
             archive.writestr(GEOGRAPHY_NAME, geography)
+        archive.writestr(PARAMETER_NAME, parameter_text() if parameters is None else parameters)
         for name, content in extra:
             archive.writestr(name, content)
     return buffer.getvalue()

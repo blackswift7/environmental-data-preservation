@@ -2,10 +2,10 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from dwd_archive import GEOGRAPHY, HEADER, ROWS, observation_text
+from dwd_archive import GEOGRAPHY, HEADER, ROWS, observation_text, parameter_text
 
 from apps.ingestion.errors import ParseError
-from apps.ingestion.parser import parse_locations, parse_observations
+from apps.ingestion.parser import parse_locations, parse_measurement_periods, parse_observations
 
 
 def parse(rows=ROWS, header=HEADER):
@@ -148,3 +148,31 @@ def test_unexpected_geography_is_rejected(old, new, message):
     assert old in GEOGRAPHY
     with pytest.raises(ParseError, match=message):
         parse_locations(GEOGRAPHY.replace(old, new), "01420")
+
+
+def test_measurement_periods_are_grouped_by_variable():
+    periods = parse_measurement_periods(parameter_text(), "01420")
+    assert len(periods) == 14
+    assert [(item["from"], item["to"]) for item in periods["TMK"]] == [
+        ("1935-07-01", "2001-03-31"),
+        ("2001-04-01", "2026-04-18"),
+    ]
+    assert periods["TMK"][0]["data_source"] == "Quelle 1"
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("Einheit", "Unit", "Columns changed"),
+        ("TMK;Beschreibung TMK;°C", "TMK;Beschreibung TMK;K", "unit of TMK is 'K', expected '°C'"),
+        (";TMK;", ";XYZ;", "line 2: unexpected content"),
+        ("19350701", "19350732", "line 2: unexpected content"),
+        ("Legende:", "Neu:", "unexpected content"),
+        ("1420;1935", "1421;1935", "line 2: unexpected content"),
+    ],
+)
+def test_unexpected_parameter_file_is_rejected(old, new, message):
+    text = parameter_text().decode("latin-1")
+    assert old in text
+    with pytest.raises(ParseError, match=message):
+        parse_measurement_periods(text.replace(old, new, 1).encode("latin-1"), "01420")

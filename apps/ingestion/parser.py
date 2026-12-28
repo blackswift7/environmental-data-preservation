@@ -32,6 +32,28 @@ GEOGRAPHY_COLUMNS = [
     "bis_datum",
     "Stationsname",
 ]
+PARAMETER_COLUMNS = [
+    "Stations_ID",
+    "Von_Datum",
+    "Bis_Datum",
+    "Stationsname",
+    "Parameter",
+    "Parameterbeschreibung",
+    "Einheit",
+    "Datenquelle (Strukturversion=SV)",
+    "Zusatz-Info",
+    "Besonderheiten",
+    "Literaturhinweis",
+    "eor",
+    "",
+]
+SOURCE_UNITS = {
+    "m/sec": "m/s",
+    "hpa": "hPa",
+    "Stunde": "h",
+    "Achtel": "1/8",
+    "numerischer Code": "code",
+}
 
 
 @dataclass
@@ -146,11 +168,11 @@ def _to_number(text, decimals):
 
 
 def parse_locations(content, station_id):
-    """Return one dict per period with the StationLocation fields."""
+    """Return one dict per period with the StationLocation fields, sorted by start date."""
     table = _read_geography(content)
     _check_station(table["Stations_id"], station_id)
     _stop_if(table["Stationsname"] == "", "no station name", table["Stationsname"])
-    return _to_rows(
+    rows = _to_rows(
         {
             "name": list(table["Stationsname"]),
             "latitude": _parse_numbers(table["Geogr.Breite"], 4),
@@ -160,6 +182,48 @@ def parse_locations(content, station_id):
             "valid_to": _parse_dates(table["bis_datum"], optional=True),
         }
     )
+    return sorted(rows, key=lambda row: row["valid_from"])
+
+
+def parse_measurement_periods(content, station_id):
+    """Return how each variable was measured: DWD column name to a list of periods.
+
+    The unit in the file must be the one we document, so that a changed unit is never missed.
+    """
+    header, *lines = content.decode("latin-1").replace("\r\n", "\n").split("\n")
+    _check_columns([name.strip() for name in header.split(";")], PARAMETER_COLUMNS)
+    variables = {variable.column: variable for variable in VARIABLES}
+    periods = defaultdict(list)
+    for number, line in enumerate(lines, start=2):
+        if not line.strip() or line.startswith(("Legende:", "generiert:")):
+            continue
+        cells = [cell.strip() for cell in line.split(";")]
+        source = dict(zip(PARAMETER_COLUMNS, cells, strict=False))
+        start, end = _to_date(source.get("Von_Datum", "")), _to_date(source.get("Bis_Datum", ""))
+        variable = variables.get(source.get("Parameter"))
+        if (
+            len(cells) != len(PARAMETER_COLUMNS)
+            or cells[0].zfill(5) != station_id
+            or not (start and end and variable)
+        ):
+            raise ParseError(f"Parameter file, line {number}: unexpected content: {line[:200]!r}")
+        unit = SOURCE_UNITS.get(source["Einheit"], source["Einheit"])
+        if unit != variable.unit:
+            raise ParseError(
+                f"Parameter file, line {number}: unit of {variable.column} is "
+                f"{source['Einheit']!r}, expected {variable.unit!r}"
+            )
+        periods[variable.column].append(
+            {
+                "from": start.isoformat(),
+                "to": end.isoformat(),
+                "description": source["Parameterbeschreibung"],
+                "data_source": source["Datenquelle (Strukturversion=SV)"],
+                "procedure": source["Zusatz-Info"],
+                "remarks": source["Besonderheiten"],
+            }
+        )
+    return dict(periods)
 
 
 def _read_geography(content):

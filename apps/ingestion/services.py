@@ -13,7 +13,9 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from apps.datasets.models import Dataset, DatasetVersion
+from apps.datasets.dictionary import build_dictionary
+from apps.datasets.metadata import build_metadata
+from apps.datasets.models import Dataset, DatasetMetadata, DatasetVersion
 from apps.ingestion.archive import read_archive
 from apps.ingestion.download import (
     check_archive_url,
@@ -23,7 +25,7 @@ from apps.ingestion.download import (
 )
 from apps.ingestion.errors import ArchiveError, IngestionError, QualityError
 from apps.ingestion.models import IngestionRun
-from apps.ingestion.parser import parse_locations, parse_observations
+from apps.ingestion.parser import parse_locations, parse_measurement_periods, parse_observations
 from apps.observations.models import ClimateObservation, StationLocation, WeatherStation
 from apps.validation.checks import run_checks
 from apps.validation.config import load_rules
@@ -91,8 +93,11 @@ def _ingest(run, url, client):
             _skip(run, existing)
             return
         contents = read_archive(file.name)
-        records, findings, report = _parse_and_validate(contents.observations, run.station_id)
         locations = parse_locations(contents.geography, run.station_id)
+        periods = parse_measurement_periods(contents.parameters, run.station_id)
+        records, findings, report, times = _parse_and_validate(
+            contents.observations, run.station_id
+        )
         raw_path = _preserve(file, result.sha256)
 
     with transaction.atomic():
@@ -130,19 +135,27 @@ def _ingest(run, url, client):
             batch_size=BATCH_SIZE,
         )
         _store_quality(version, findings, report)
+        DatasetMetadata.objects.create(
+            version=version,
+            jsonld=build_metadata(version, locations, report, times),
+            data_dictionary=build_dictionary(periods),
+        )
         run.version = version
         run.observations_created = len(records)
         _finish(run, IngestionRun.Status.SUCCEEDED)
 
 
 def _parse_and_validate(content, station_id):
-    started = time.perf_counter()
+    times = {"started": timezone.now()}
+    clock = time.perf_counter()
     rules = load_rules()
     parsed = parse_observations(content, station_id)
+    times["parsed"] = timezone.now()
     _stop_if_unusable(parsed, rules)
     findings = [*parsed.findings, *run_checks(parsed.records, parsed.unreadable, rules)]
-    report = build_report(parsed, findings, rules, time.perf_counter() - started)
-    return parsed.records, findings, report
+    report = build_report(parsed, findings, rules, time.perf_counter() - clock)
+    times["finished"] = timezone.now()
+    return parsed.records, findings, report, times
 
 
 def _stop_if_unusable(parsed, rules):
