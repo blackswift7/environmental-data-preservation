@@ -28,7 +28,7 @@ def read_archive(path):
     """Return the files that are needed, after checking the whole archive."""
     try:
         with zipfile.ZipFile(path) as archive:
-            _check_members(archive.infolist())
+            check_members(archive.infolist())
             corrupt = archive.testzip()
             if corrupt:
                 raise ArchiveError(f"Checksum error inside the archive: {corrupt}")
@@ -52,7 +52,8 @@ def _find_one(archive, pattern, label):
     return names[0]
 
 
-def _check_members(members):
+def check_members(members):
+    """Raise ArchiveError if a ZIP archive is too large or has unsafe or duplicate names."""
     if len(members) > settings.ARCHIVE_MAX_FILES:
         raise ArchiveError(f"More than {settings.ARCHIVE_MAX_FILES} files in the archive")
     # zipfile never returns more than the declared size, so this limit also holds on reading.

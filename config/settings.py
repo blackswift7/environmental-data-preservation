@@ -68,6 +68,10 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 3},
     }
 }
+# Packages are restored into this separate database, never into the main one.
+DATABASES["restored"] = DATABASES["default"] | {
+    "NAME": env_str("RESTORE_DB", default=f"{DATABASES['default']['NAME']}_restored")
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}"}
@@ -91,6 +95,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Raw archives and preservation packages live here, outside the source tree and database.
 DATA_DIR = Path(env_str("DATA_DIR", default=str(BASE_DIR / "data")))
+# Original archives of restored packages.
+RESTORE_DATA_DIR = DATA_DIR / "restored"
 
 # Data source: a directory of station archives.
 DWD_BASE_URL = env_str(

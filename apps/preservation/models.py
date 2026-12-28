@@ -1,5 +1,5 @@
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 from apps.datasets.constraints import sha256_check
 from apps.datasets.models import DatasetVersion
@@ -27,7 +27,10 @@ class PreservationPackage(models.Model):
 
 
 class RestoreRun(models.Model):
-    """The record of one restoration attempt, stored in the database that was restored into."""
+    """One attempt to restore a package into a separate database.
+
+    The history is kept in the main database, so it also covers attempts that failed.
+    """
 
     class Status(models.TextChoices):
         RUNNING = "running"
@@ -35,9 +38,10 @@ class RestoreRun(models.Model):
         FAILED = "failed"
 
     status = models.CharField(max_length=10, choices=Status, default=Status.RUNNING)
-    # The target database is usually a new one that has no row for the package, so the
-    # checksum identifies the package and the relation is optional.
-    package_sha256 = models.CharField(max_length=64)
+    file_name = models.CharField(max_length=255)
+    # Empty if the file could not be read at all.
+    package_sha256 = models.CharField(max_length=64, blank=True)
+    # A package from another installation has no entry here.
     package = models.ForeignKey(
         PreservationPackage,
         on_delete=models.PROTECT,
@@ -45,14 +49,7 @@ class RestoreRun(models.Model):
         null=True,
         blank=True,
     )
-    version = models.ForeignKey(
-        DatasetVersion,
-        on_delete=models.PROTECT,
-        related_name="restore_runs",
-        null=True,
-        blank=True,
-        help_text="The restored version",
-    )
+    target_database = models.CharField(max_length=63)
     original_count = models.PositiveIntegerField(null=True, blank=True)
     restored_count = models.PositiveIntegerField(null=True, blank=True)
     report = models.JSONField(default=dict, blank=True)
@@ -63,24 +60,18 @@ class RestoreRun(models.Model):
     class Meta:
         ordering = ["-started_at"]
         constraints = [
-            sha256_check("package_sha256", "restore_sha256_valid"),
+            models.CheckConstraint(
+                condition=Q(package_sha256="") | Q(package_sha256__regex=r"^[0-9a-f]{64}$"),
+                name="restore_sha256_valid",
+            ),
             models.CheckConstraint(
                 condition=Q(status__in=["running", "succeeded", "failed"]),
                 name="restore_status_known",
             ),
             models.CheckConstraint(
                 condition=~Q(status="succeeded")
-                | Q(
-                    version__isnull=False,
-                    original_count__isnull=False,
-                    restored_count__isnull=False,
-                ),
-                name="restore_success_has_result",
-            ),
-            models.UniqueConstraint(
-                fields=["package_sha256"],
-                condition=Q(status="succeeded"),
-                name="restore_package_once",
+                | Q(original_count__isnull=False, restored_count=F("original_count")),
+                name="restore_success_is_complete",
             ),
         ]
 

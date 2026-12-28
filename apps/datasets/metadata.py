@@ -9,7 +9,7 @@ from importlib.metadata import version as library_version
 
 from apps.datasets.sources import dwd_kl
 from apps.observations.variables import VARIABLES
-from config.version import NAME, VERSION
+from config.version import NAME, REPOSITORY, VERSION
 
 LIBRARIES = ["Django", "pandas", "httpx", "psycopg"]
 
@@ -157,6 +157,7 @@ def _coordinates(number, location):
     return {
         "@id": f"#coordinates-{number}",
         "@type": "GeoCoordinates",
+        "name": f"Coordinates of location {number}",
         "latitude": float(location["latitude"]),
         "longitude": float(location["longitude"]),
         "elevation": f"{location['elevation']} m",
@@ -183,6 +184,8 @@ def _software():
         "@id": "#software",
         "@type": "SoftwareApplication",
         "name": NAME,
+        "url": REPOSITORY,
+        "version": VERSION,
         "softwareVersion": VERSION,
         "softwareRequirements": [
             f"Python {platform.python_version()}",

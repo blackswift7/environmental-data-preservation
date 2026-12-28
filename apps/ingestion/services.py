@@ -6,7 +6,6 @@ import re
 import tempfile
 import time
 from collections import Counter
-from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
@@ -16,6 +15,7 @@ from django.utils import timezone
 from apps.datasets.dictionary import build_dictionary
 from apps.datasets.metadata import build_metadata
 from apps.datasets.models import Dataset, DatasetMetadata, DatasetVersion
+from apps.datasets.storage import DamagedFileError, store
 from apps.ingestion.archive import read_archive
 from apps.ingestion.download import (
     check_archive_url,
@@ -89,7 +89,7 @@ def _ingest(run, url, client):
             dataset__identifier=identifier, sha256=result.sha256
         ).first()
         if existing:
-            _preserve(file, result.sha256)  # puts the raw file back if it was lost
+            _preserve(file)  # puts the raw file back if it was lost
             _skip(run, existing)
             return
         contents = read_archive(file.name)
@@ -98,7 +98,7 @@ def _ingest(run, url, client):
         records, findings, report, times = _parse_and_validate(
             contents.observations, run.station_id
         )
-        raw_path = _preserve(file, result.sha256)
+        raw_path = _preserve(file)
 
     with transaction.atomic():
         dataset, _ = Dataset.objects.get_or_create(
@@ -228,24 +228,11 @@ def _finish(run, status):
     run.save()
 
 
-def _preserve(file, sha256):
-    """Store the archive under its checksum and return its path relative to DATA_DIR.
-
-    An existing file is never overwritten.
-    """
-    relative = Path("raw") / f"{sha256}.zip"
-    target = settings.DATA_DIR / relative
-    target.parent.mkdir(exist_ok=True)
-    if not target.exists():
-        file.seek(0)
-        partial = target.with_name(f".{sha256}.{Path(file.name).name}")
-        try:
-            partial.write_bytes(file.read())
-            partial.chmod(0o444)
-            partial.replace(target)
-        finally:
-            partial.unlink(missing_ok=True)
-    with target.open("rb") as stored:
-        if hashlib.file_digest(stored, "sha256").hexdigest() != sha256:
-            raise ArchiveError(f"The preserved file is damaged: {target}")
-    return relative.as_posix()
+def _preserve(file):
+    """Store the downloaded archive and return its path relative to DATA_DIR."""
+    file.seek(0)
+    try:
+        path, _ = store(file.read(), settings.DATA_DIR, "raw")
+    except DamagedFileError as error:
+        raise ArchiveError(str(error)) from error
+    return path

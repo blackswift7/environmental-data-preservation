@@ -161,25 +161,14 @@ def test_preservation_package(version, constraint, changes):
     assert_rejected(constraint, PreservationPackage, **values)
 
 
-def test_a_package_is_restored_successfully_only_once(version):
-    success = {
-        "package_sha256": SHA,
-        "status": "succeeded",
-        "version": version,
-        "original_count": 1,
-        "restored_count": 1,
-    }
-    RestoreRun.objects.create(package_sha256=SHA, status="failed")
-    RestoreRun.objects.create(package_sha256=SHA, status="failed")
-    RestoreRun.objects.create(**success)
-    assert_rejected("restore_package_once", RestoreRun, **success)
-    RestoreRun.objects.create(**success | {"package_sha256": "b" * 64})
-
-
 @pytest.mark.parametrize(
     ("constraint", "changes"),
     [
-        ("restore_success_has_result", {"status": "succeeded"}),
+        ("restore_success_is_complete", {"status": "succeeded"}),
+        (
+            "restore_success_is_complete",
+            {"status": "succeeded", "original_count": 2, "restored_count": 1},
+        ),
         ("restore_status_known", {"status": "done"}),
         ("restore_sha256_valid", {"package_sha256": "x"}),
     ],
@@ -198,7 +187,7 @@ def test_every_declared_status_is_allowed_by_the_database(version):
             )
     for status in RestoreRun.Status.values:
         RestoreRun.objects.create(
-            package_sha256=SHA, status=status, version=version, original_count=1, restored_count=1
+            package_sha256=SHA, status=status, original_count=1, restored_count=1
         )
 
 

@@ -12,6 +12,5 @@ class PreservationPackageAdmin(ReadOnlyAdmin):
 
 @admin.register(RestoreRun)
 class RestoreRunAdmin(ReadOnlyAdmin):
-    list_display = ["id", "status", "version", "original_count", "restored_count", "started_at"]
+    list_display = ["id", "status", "file_name", "original_count", "restored_count", "started_at"]
     list_filter = ["status"]
-    list_select_related = ["version__dataset"]

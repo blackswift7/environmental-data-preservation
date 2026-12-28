@@ -4,23 +4,56 @@ anyio==4.16.0
     # via
     #   -c requirements/base.txt
     #   httpx
+arcp==0.2.1
+    # via
+    #   -c requirements/base.txt
+    #   rocrate
 asgiref==3.14.0
     # via
     #   -c requirements/base.txt
     #   django
+attrs==26.1.0
+    # via
+    #   cattrs
+    #   requests-cache
 cachetools==8.0.5
     # via pyld
+cattrs==26.2.1
+    # via requests-cache
 certifi==2026.11.20
     # via
     #   -c requirements/base.txt
     #   httpcore
     #   httpx
+    #   requests
+charset-normalizer==3.5.3
+    # via
+    #   -c requirements/base.txt
+    #   requests
+click==8.5.1
+    # via
+    #   -c requirements/base.txt
+    #   rich-click
+    #   roc-validator
+    #   rocrate
 colorama==0.4.6 ; sys_platform == 'win32'
-    # via pytest
+    # via
+    #   colorlog
+    #   pytest
+    #   rich-click
+colorlog==6.12.0
+    # via roc-validator
 django==5.2.20
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
+    #   djangorestframework
+djangorestframework==3.18.3
+    # via
+    #   -c requirements/base.txt
+    #   -r requirements/base.in
+enum-tools==0.12.0
+    # via roc-validator
 frozendict==2.5.1
     # via pyld
 gunicorn==27.0.1
@@ -31,6 +64,8 @@ h11==0.16.0
     # via
     #   -c requirements/base.txt
     #   httpcore
+html5rdf==1.2.1
+    # via rdflib
 httpcore==1.0.9
     # via
     #   -c requirements/base.txt
@@ -44,22 +79,50 @@ idna==3.22
     #   -c requirements/base.txt
     #   anyio
     #   httpx
+    #   requests
+    #   url-normalize
 iniconfig==2.3.1
     # via pytest
+inquirerpy==0.3.4
+    # via roc-validator
+jinja2==3.1.6
+    # via
+    #   -c requirements/base.txt
+    #   rocrate
 lxml==6.2.1
     # via pyld
+markdown-it-py==4.4.0
+    # via rich
+markupsafe==3.0.4
+    # via
+    #   -c requirements/base.txt
+    #   jinja2
+mdurl==0.1.2
+    # via markdown-it-py
 numpy==2.6.0
     # via
     #   -c requirements/base.txt
     #   pandas
+owlrl==7.6.2
+    # via pyshacl
 packaging==26.4
-    # via pytest
+    # via
+    #   pyshacl
+    #   pytest
 pandas==3.1.2
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
+pfzy==0.3.4
+    # via inquirerpy
+platformdirs==4.16.0
+    # via requests-cache
 pluggy==1.7.0
     # via pytest
+prettytable==3.19.0
+    # via pyshacl
+prompt-toolkit==3.0.53
+    # via inquirerpy
 psycopg==3.3.11
     # via
     #   -c requirements/base.txt
@@ -69,9 +132,16 @@ psycopg-binary==3.3.11 ; implementation_name != 'pypy'
     #   -c requirements/base.txt
     #   psycopg
 pygments==2.21.1
-    # via pytest
+    # via
+    #   enum-tools
+    #   pytest
+    #   rich
 pyld==3.3.0
     # via -r requirements/dev.in
+pyparsing==3.3.4
+    # via rdflib
+pyshacl==0.40.2
+    # via roc-validator
 pytest==9.2.0
     # via
     #   -r requirements/dev.in
@@ -82,16 +152,46 @@ python-dateutil==4.0.0
     # via
     #   -c requirements/base.txt
     #   pandas
+    #   rocrate
+rdflib==7.6.0
+    # via
+    #   owlrl
+    #   pyshacl
+    #   roc-validator
+requests==2.34.2
+    # via
+    #   -c requirements/base.txt
+    #   requests-cache
+    #   roc-validator
+    #   rocrate
+requests-cache==1.4.0
+    # via roc-validator
+rich==14.3.4
+    # via
+    #   rich-click
+    #   roc-validator
+rich-click==1.9.9
+    # via roc-validator
+roc-validator==0.14.0
+    # via -r requirements/dev.in
+rocrate==0.17.0
+    # via
+    #   -c requirements/base.txt
+    #   -r requirements/base.in
 ruff==0.17.8
     # via -r requirements/dev.in
 sqlparse==0.6.1
     # via
     #   -c requirements/base.txt
     #   django
-typing-extensions==4.16.0 ; python_full_version < '3.15'
+toml==0.10.2
+    # via roc-validator
+typing-extensions==4.16.0
     # via
     #   -c requirements/base.txt
     #   anyio
+    #   cattrs
+    #   enum-tools
     #   psycopg
 tzdata==2026.6
     # via
@@ -100,6 +200,17 @@ tzdata==2026.6
     #   pandas
     #   psycopg
     #   python-dateutil
+url-normalize==4.1.0
+    # via requests-cache
+urllib3==2.8.1
+    # via
+    #   -c requirements/base.txt
+    #   requests
+    #   requests-cache
+wcwidth==0.9.6
+    # via
+    #   prettytable
+    #   prompt-toolkit
 whitenoise==6.12.0
     # via
     #   -c requirements/base.txt
