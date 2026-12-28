@@ -1,5 +1,6 @@
 Django>=5.2,<5.3
 djangorestframework>=3.16,<4
+drf-spectacular[sidecar]>=0.28,<1
 gunicorn
 httpx>=0.28,<1
 pandas>=3.1,<4

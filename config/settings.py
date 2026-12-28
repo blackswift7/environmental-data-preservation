@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from config.env import env_bool, env_int, env_list, env_str
+from config.version import NAME, VERSION
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -18,6 +19,10 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
+    "rest_framework",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
     "apps.datasets",
     "apps.ingestion",
     "apps.observations",
@@ -85,6 +90,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+LOGIN_URL = "admin:login"
+LOGOUT_REDIRECT_URL = "dashboard:overview"
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
@@ -113,6 +121,26 @@ ARCHIVE_MAX_UNPACKED_BYTES = env_int("ARCHIVE_MAX_UNPACKED_BYTES", default=100_0
 QUALITY_RULES_FILE = Path(
     env_str("QUALITY_RULES_FILE", default=str(BASE_DIR / "apps/validation/rules.toml"))
 )
+
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": [],  # public and read-only
+    "UNAUTHENTICATED_USER": None,
+    "DEFAULT_PAGINATION_CLASS": "apps.api.pagination.Pagination",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "apps.api.errors.handle_exception",
+}
+SPECTACULAR_SETTINGS = {
+    "TITLE": NAME,
+    "VERSION": VERSION,
+    "DESCRIPTION": "Read-only access to preserved climate data. "
+    "Data: Deutscher Wetterdienst, CC BY 4.0. Not affiliated with DWD.",
+    "SERVE_INCLUDE_SCHEMA": False,
+    # Served from this application, so the documentation works without internet access.
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+}
 
 LOGGING = {
     "version": 1,

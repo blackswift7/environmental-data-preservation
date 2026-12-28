@@ -360,3 +360,47 @@ def test_build_package_does_not_write(version, settings):
     before = sorted(settings.DATA_DIR.rglob("*"))
     build_package(version, settings.DATA_DIR)
     assert sorted(settings.DATA_DIR.rglob("*")) == before
+
+
+@pytest.fixture
+def other_target(monkeypatch):
+    """Point the target to a database that does not exist yet."""
+    connection = connections[TARGET]
+    connection.close()
+    name = f"{connections['default'].settings_dict['NAME']}_target"
+    monkeypatch.setitem(connection.settings_dict, "NAME", name)
+    yield name
+    connection.close()
+    with connections["default"].cursor() as cursor:
+        cursor.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+@pytest.mark.django_db(databases=["default", TARGET], transaction=True)
+def test_target_is_created_and_emptied_on_request(version, settings, other_target):
+    package, _ = create_package(version)
+    path = settings.DATA_DIR / package.path
+    prepare_target()
+    assert restore_package(path).target_database == other_target
+    prepare_target()
+    with pytest.raises(RestoreError, match="already"):
+        restore_package(path)
+    prepare_target(reset=True)
+    assert restore_package(path).restored_count == 40
+    assert version.observations.count() == 40
+
+
+@pytest.mark.django_db(databases=["default", TARGET], transaction=True)
+def test_benchmark(version, tmp_path, monkeypatch, other_target):
+    module = "apps.preservation.management.commands.benchmark"
+    monkeypatch.setattr(f"{module}.COPIES", 2)
+    # pytest-django only allows databases that are known before the test starts.
+    monkeypatch.setattr(f"{module}.DATABASE", TARGET)
+    monkeypatch.setattr(f"{module}.create_database", lambda name: prepare_target(reset=True))
+    output = tmp_path / "results.json"
+    call_command("benchmark", repeat=1, damaged=20, output=output, stdout=StringIO())
+    results = json.loads(output.read_text())
+    assert results["query"]["rows_in_table"] == 80
+    assert results["damaged_packages"]["one_wrong_bit"]["accepted_with_wrong_content"] == 0
+    changed = results["damaged_packages"]["cases"]["value and manifest changed"]
+    assert changed == {"without_known_checksum": "accepted", "with_known_checksum": "refused"}
+    assert version.observations.count() == 40

@@ -1,0 +1,27 @@
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block title %}Recovery history{% endblock %}
+{% block content %}
+<div class="container page">
+  <h1>Recovery history</h1>
+  <p class="lead-text">Every attempt to restore a package, including those that were refused. Packages are restored into a separate database; the original is only read.</p>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Started (UTC)</th><th>Result</th><th>Dataset</th><th class="number">Records restored</th><th class="number">Restore time</th><th></th></tr></thead>
+    <tbody>
+    {% for run in page %}
+      <tr>
+        <td class="text-nowrap">{{ run.started_at|date:"Y-m-d H:i:s" }}</td>
+        <td><span class="result result-{{ run.status }}">{{ run.status|title }}</span></td>
+        <td>{% if run.package %}{{ run.package.version }}{% else %}<span class="quiet">{{ run.file_name|truncatechars:30 }}</span>{% endif %}</td>
+        <td class="number">{% if run.restored_count is not None %}{{ run.restored_count|intcomma }} of {{ run.original_count|intcomma }}{% endif %}</td>
+        <td class="number">{% if run.report.seconds %}{{ run.report.seconds.restore|floatformat:1 }} s{% endif %}</td>
+        <td>{% if run.status == "succeeded" %}<a href="{% url 'dashboard:recovery-run' run.pk %}">Report</a>{% else %}{{ run.error|truncatechars:120 }}{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6">No recovery test yet. Run <code>docker compose exec web python manage.py demo</code> to create the first one.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% include "dashboard/pages.html" with anchor="content" %}
+</div>
+{% endblock %}

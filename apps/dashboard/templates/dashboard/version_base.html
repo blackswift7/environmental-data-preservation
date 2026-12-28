@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block title %}{{ name }}, {{ tab }}{% endblock %}
+{% block content %}
+<div class="version-head">
+  <div class="container">
+    <h1>{{ name }}</h1>
+    <p class="facts">DWD station {{ station_id }}, version {{ version.number }}. {{ version.observation_count|intcomma }} daily records from {{ first|date:"j F Y" }} to {{ last|date:"j F Y" }}.</p>
+    <nav class="tabs" aria-label="Dataset">
+      <a href="{% url 'dashboard:dataset' version.dataset.identifier version.number %}"{% if tab == 'metadata' %} aria-current="page"{% endif %}>Metadata</a>
+      <a href="{% url 'dashboard:explore' version.dataset.identifier version.number %}"{% if tab == 'explore' %} aria-current="page"{% endif %}>Explore data</a>
+      <a href="{% url 'dashboard:quality' version.dataset.identifier version.number %}"{% if tab == 'quality' %} aria-current="page"{% endif %}>Data quality</a>
+      <a href="{% url 'dashboard:packages' version.dataset.identifier version.number %}"{% if tab == 'packages' %} aria-current="page"{% endif %}>Packages</a>
+    </nav>
+  </div>
+</div>
+<div class="container page">{% block page %}{% endblock %}</div>
+{% endblock %}

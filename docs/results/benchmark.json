@@ -1,0 +1,111 @@
+{
+  "measured_at": "2026-12-28T21:27:15+00:00",
+  "environment": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 4,
+    "memory_gib": 15.7,
+    "system": "Linux 6.18.44-fc-v5796",
+    "python": "3.12.16",
+    "postgresql": "17.12"
+  },
+  "dataset": {
+    "version": "dwd-daily-kl-01420 v1",
+    "observations": 31705,
+    "source_sha256": "32d9445509b95da8f639ad7a66e3405a7438976a085686ceeed6e31635f6bb11"
+  },
+  "repetitions": 5,
+  "preservation": {
+    "package_bytes": 1522363,
+    "unpacked_bytes": 3580928,
+    "export": {
+      "median_ms": 389.93,
+      "min_ms": 387.5,
+      "max_ms": 392.97,
+      "runs": 5
+    },
+    "check": {
+      "median_ms": 12.86,
+      "min_ms": 12.69,
+      "max_ms": 14.13,
+      "runs": 5
+    },
+    "restore": {
+      "median_ms": 1923.81,
+      "min_ms": 1846.78,
+      "max_ms": 2267.64,
+      "runs": 5
+    },
+    "compare": {
+      "median_ms": 229.72,
+      "min_ms": 214.24,
+      "max_ms": 253.73,
+      "runs": 5
+    },
+    "differences": 0
+  },
+  "damaged_packages": {
+    "one_wrong_bit": {
+      "packages": 1000,
+      "refused": 1000,
+      "accepted_with_identical_content": 0,
+      "accepted_with_wrong_content": 0
+    },
+    "cases": {
+      "unchanged": {
+        "without_known_checksum": "accepted",
+        "with_known_checksum": "accepted"
+      },
+      "second half missing": {
+        "without_known_checksum": "refused",
+        "with_known_checksum": "refused"
+      },
+      "file removed": {
+        "without_known_checksum": "refused",
+        "with_known_checksum": "refused"
+      },
+      "file added": {
+        "without_known_checksum": "refused",
+        "with_known_checksum": "refused"
+      },
+      "value changed": {
+        "without_known_checksum": "refused",
+        "with_known_checksum": "refused"
+      },
+      "value and manifest changed": {
+        "without_known_checksum": "accepted",
+        "with_known_checksum": "refused"
+      }
+    }
+  },
+  "insert": {
+    "rows": 31705,
+    "row_by_row": {
+      "median_ms": 8744.9,
+      "min_ms": 7802.81,
+      "max_ms": 12008.28,
+      "runs": 5
+    },
+    "bulk": {
+      "median_ms": 1219.49,
+      "min_ms": 1215.38,
+      "max_ms": 1241.72,
+      "runs": 5
+    }
+  },
+  "query": {
+    "rows_in_table": 1268200,
+    "rows_read": 366,
+    "with_index": {
+      "median_ms": 0.88,
+      "min_ms": 0.71,
+      "max_ms": 1.32,
+      "runs": 20
+    },
+    "without_index": {
+      "median_ms": 49.2,
+      "min_ms": 47.78,
+      "max_ms": 64.87,
+      "runs": 20
+    }
+  }
+}

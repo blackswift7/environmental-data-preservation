@@ -1,0 +1,76 @@
+{% extends "dashboard/version_base.html" %}
+{% load humanize %}
+{% block head %}{% for link in links %}
+  <link rel="{{ link.rel }}" href="{{ link.href }}"{% if link.type %} type="{{ link.type }}"{% endif %}{% if link.profile %} profile="{{ link.profile }}"{% endif %}>{% endfor %}
+{% endblock %}
+{% block page %}
+<div class="row gx-lg-5">
+  <div class="col-lg-7">
+    <section>
+      <h2>About this dataset</h2>
+      <p>{{ description }}</p>
+      <dl class="facts-list">
+        <dt>Provider</dt><dd><a href="{{ provider.url }}">{{ provider.name }}</a></dd>
+        <dt>Attribution</dt><dd>{{ attribution }}</dd>
+        <dt>License</dt><dd><a href="{{ license.url }}">{{ license.name }}</a></dd>
+        <dt>Part of</dt><dd>{{ collection.name }}, {{ collection.version }}</dd>
+        <dt>Original archive</dt><dd><a href="{{ version.source_url }}">{{ version.file_name }}</a> ({{ version.file_size|filesizeformat }})</dd>
+        <dt>SHA-256</dt><dd><code>{{ version.sha256 }}</code></dd>
+        <dt>Identifier</dt><dd>{{ version.dataset.identifier }}, only valid in this software. There is no DOI.</dd>
+      </dl>
+    </section>
+    <section>
+      <h2>What was done with the data</h2>
+      <ol class="history">
+      {% for action in actions %}
+        <li>
+          <h3>{{ action.name }}</h3>
+          <p class="quiet">Finished {{ action.ended }} UTC</p>
+          {% if action.name == "Conversion of the observations" %}
+            <details><summary>{{ action.description|length }} transformations</summary><ul>{% for step in action.description %}<li>{{ step }}</li>{% endfor %}</ul></details>
+          {% else %}<p>{{ action.description }}</p>{% endif %}
+        </li>
+      {% endfor %}
+      </ol>
+      <p class="quiet">Software: {{ software.name }} {{ software.softwareVersion }}, {{ software.softwareRequirements|join:", " }}</p>
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="panel">
+      <h2>Files</h2>
+      <ul class="files">
+        <li><a href="{% url 'dashboard:file' version.dataset.identifier version.number 'observations.csv' %}">Observations</a> <span class="quiet">CSV</span></li>
+        <li><a href="{% url 'dashboard:file' version.dataset.identifier version.number 'data-dictionary.csv' %}">Data dictionary</a> <span class="quiet">CSV</span></li>
+        <li><a href="{% url 'dashboard:file' version.dataset.identifier version.number 'metadata.jsonld' %}">Metadata</a> <span class="quiet">JSON-LD</span></li>
+        {% for package in version.packages.all %}<li><a href="{% url 'api:package-download' package.pk %}">Preservation package</a> <span class="quiet">ZIP, {{ package.file_size|filesizeformat }}</span></li>{% endfor %}
+      </ul>
+    </section>
+    <section>
+      <h2>Where the station was</h2>
+      {% if moved %}<p>The coordinates changed over time, so older and newer values can come from different places.</p>{% endif %}
+      <div class="table-responsive">
+      <table class="table table-sm">
+        <thead><tr><th>From</th><th>Name</th><th class="number">Latitude</th><th class="number">Longitude</th><th class="number">Height</th></tr></thead>
+        <tbody>{% for place in locations %}<tr><td class="text-nowrap">{{ place.valid_from|date:"Y-m-d" }}</td><td>{{ place.name }}</td><td class="number">{{ place.latitude }}</td><td class="number">{{ place.longitude }}</td><td class="number text-nowrap">{{ place.elevation|floatformat:0 }} m</td></tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </section>
+  </div>
+</div>
+<section>
+  <h2>Variables</h2>
+  <p>Open a variable to see how DWD measured it over time. These texts are quoted from the archive, in German.</p>
+  {% for variable, periods in variables %}
+  <details class="variable">
+    <summary><span class="variable-name">{{ variable.field }}</span><span>{{ variable.description }}</span><span class="quiet">{{ variable.unit }}</span></summary>
+    <p>Column <code>{{ variable.column }}</code> in the original file.</p>
+    {% if periods %}
+    <div class="table-responsive"><table class="table table-sm" lang="de">
+      <thead lang="en"><tr><th>From</th><th>To</th><th>Procedure</th><th>Source</th></tr></thead>
+      <tbody>{% for period in periods %}<tr><td class="text-nowrap">{{ period.from }}</td><td class="text-nowrap">{{ period.to }}</td><td>{{ period.procedure }}</td><td>{{ period.data_source }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="quiet">The archive does not describe how this was measured.</p>{% endif %}
+  </details>
+  {% endfor %}
+</section>
+{% endblock %}

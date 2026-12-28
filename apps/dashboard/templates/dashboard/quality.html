@@ -1,0 +1,40 @@
+{% extends "dashboard/version_base.html" %}
+{% load humanize %}
+{% block page %}
+<section>
+  <h2>{% if report.records.rejected == 0 %}Every record could be used{% else %}{{ report.records.rejected|intcomma }} of {{ report.records.input|intcomma }} records could not be used{% endif %}</h2>
+  <p>{{ report.records.with_warnings|intcomma }} of {{ report.records.accepted|intcomma }} records have at least one value that deserves a second look. {% if report.period.absent_days %}{{ report.period.absent_days|intcomma }} calendar days have no record at all.{% else %}No calendar day is missing between the first and the last record.{% endif %} Flagged values are kept as they are.</p>
+</section>
+<section>
+  <h2>Completeness by year</h2>
+  <p class="chart-note">Share of days with a value, for each variable from {{ first.year }} to {{ last.year }}</p>
+  <div class="matrix">
+    {% for row in completeness.rows %}
+    <div class="matrix-row">
+      <span class="matrix-name">{{ row.variable.field }}</span>
+      <svg viewBox="0 0 {{ completeness.years|length }} 1" preserveAspectRatio="none" role="img" aria-label="{{ row.variable.field }}: {{ row.percent|floatformat:1 }} % of all days have a value">{% for cell in row.cells %}<rect class="level-{{ cell.level }}" x="{{ cell.index }}" y="0" width="1" height="1"><title>{{ row.variable.field }}, {{ cell.year }}: {{ cell.percent|floatformat:1 }} %</title></rect>{% endfor %}</svg>
+      <span class="number">{{ row.percent|floatformat:1 }} %</span>
+    </div>
+    {% endfor %}
+    <div class="matrix-row matrix-axis"><span></span><span class="ends"><span>{{ first.year }}</span><span>{{ last.year }}</span></span><span></span></div>
+  </div>
+  <ul class="legend"><li><i class="level-0"></i>No values</li><li><i class="level-1"></i>Under 50 %</li><li><i class="level-2"></i>50 to 90 %</li><li><i class="level-3"></i>90 to under 100 %</li><li><i class="level-4"></i>All days</li></ul>
+</section>
+<section>
+  <h2>What the checks found</h2>
+  <p>Days in a row with the same missing value count as one issue.</p>
+  <div class="table-responsive"><table class="table">
+    <thead><tr><th>Finding</th><th>Kind</th><th class="number">Issues</th><th></th></tr></thead>
+    <tbody>{% for item in rules %}<tr{% if item.name == chosen %} class="table-active"{% endif %}><th scope="row">{{ item.rule.description }}</th><td><span class="kind kind-{{ item.rule.category }}">{{ item.rule.category|title }}</span></td><td class="number">{{ item.count|intcomma }}</td><td><a href="?rule={{ item.name }}#issues">Show issues</a></td></tr>{% empty %}<tr><td colspan="4">The checks found nothing.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section id="issues">
+  <h2>Issues{% if chosen %} of one kind{% endif %}</h2>
+  {% if chosen %}<p><a href="?#issues">Show all issues</a></p>{% endif %}
+  <div class="table-responsive"><table class="table table-sm">
+    <thead><tr><th>Period</th><th>Variable</th><th>Finding</th><th>Detail</th><th>Text in the source</th></tr></thead>
+    <tbody>{% for issue in page %}<tr><td class="text-nowrap">{{ issue.date_from|date:"Y-m-d" }}{% if issue.date_to != issue.date_from %} to {{ issue.date_to|date:"Y-m-d" }}{% endif %}</td><td>{{ issue.variable }}</td><td>{{ issue.description }}</td><td>{{ issue.message }}</td><td><code>{{ issue.raw_value|truncatechars:60 }}</code></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include "dashboard/pages.html" with anchor="issues" %}
+</section>
+{% endblock %}

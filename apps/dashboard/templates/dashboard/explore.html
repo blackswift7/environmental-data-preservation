@@ -1,0 +1,56 @@
+{% extends "dashboard/version_base.html" %}
+{% load static %}
+{% block page %}
+<div class="filters">
+  <div>
+    <label class="form-label" for="station">Station</label>
+    <select class="form-select" id="station">
+      {% for item in stations %}<option value="{% url 'dashboard:explore' item.identifier item.number %}"{% if item.identifier == version.dataset.identifier %} selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <span class="form-label" id="presets">Period</span>
+    <div class="presets" role="group" aria-labelledby="presets">
+      {% for preset in presets %}<a href="?date_from={{ preset.date_from|date:'Y-m-d' }}&amp;date_to={{ preset.date_to|date:'Y-m-d' }}"{% if preset.active %} aria-current="true"{% endif %}>{{ preset.label }}</a>{% endfor %}
+    </div>
+  </div>
+  <form method="get" class="range">
+    <div><label class="form-label" for="{{ form.date_from.id_for_label }}">From</label>{{ form.date_from }}</div>
+    <div><label class="form-label" for="{{ form.date_to.id_for_label }}">To</label>{{ form.date_to }}</div>
+    <button class="btn btn-primary">Show</button>
+  </form>
+</div>
+{% if not data %}
+  <div class="alert alert-warning" role="alert">{% for error in form.non_field_errors %}{{ error }}{% endfor %}{% for field in form %}{% for error in field.errors %}{{ field.label }}: {{ error }} {% endfor %}{% endfor %}</div>
+{% else %}
+<p class="quiet">{{ shown.date_from|date:"j F Y" }} to {{ shown.date_to|date:"j F Y" }}, one value per {{ data.step }}. {% if data.step != "day" %}A {{ data.step }} with values on fewer than {{ min_complete }} % of its days is left empty.{% endif %}</p>
+<section>
+  <h2>Temperature at 2 m</h2>
+  <p class="chart-note">{% if data.step == "day" %}Daily maximum, mean and minimum{% else %}Mean of the daily maximum, mean and minimum per {{ data.step }}{% endif %}, °C</p>
+  <div class="chart"><canvas id="temperature" role="img" aria-label="Line chart of maximum, mean and minimum temperature. The table below has the same values."></canvas></div>
+</section>
+<section>
+  <h2>Precipitation</h2>
+  <p class="chart-note">Sum per {{ data.step }}, mm</p>
+  <div class="chart"><canvas id="precipitation" role="img" aria-label="Column chart of precipitation. The table below has the same values."></canvas></div>
+</section>
+<section>
+  <h2>Completeness</h2>
+  <p class="chart-note">Share of days with a value, %</p>
+  <div class="chart small"><canvas id="available" role="img" aria-label="Line chart of the share of days with a temperature and a precipitation value. The table below has the same values."></canvas></div>
+</section>
+<details class="values">
+  <summary>Show the values as a table</summary>
+  <div class="table-responsive table-scroll"><table class="table table-sm">
+    <thead><tr><th>{{ data.step|title }}</th><th class="number">Maximum, °C</th><th class="number">Mean, °C</th><th class="number">Minimum, °C</th><th class="number">Precipitation, mm</th><th class="number">Days with temperature, %</th><th class="number">Days with precipitation value, %</th></tr></thead>
+    <tbody>{% for row in rows %}<tr><th scope="row">{{ row.label }}</th><td class="number">{{ row.max|default_if_none:"" }}</td><td class="number">{{ row.mean|default_if_none:"" }}</td><td class="number">{{ row.min|default_if_none:"" }}</td><td class="number">{{ row.precipitation|default_if_none:"" }}</td><td class="number">{{ row.temperature_days }}</td><td class="number">{{ row.precipitation_days }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</details>
+<p><a href="{% url 'dashboard:file' version.dataset.identifier version.number 'observations.csv' %}">Download all daily values (CSV)</a></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if data %}
+{{ data|json_script:"series" }}
+<script src="{% static 'vendor/chart.umd.min.js' %}"></script>{% endif %}
+<script src="{% static 'dashboard/charts.js' %}"></script>
+{% endblock %}

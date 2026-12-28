@@ -1,0 +1,49 @@
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block title %}Recovery report {{ run.pk }}{% endblock %}
+{% block content %}
+<div class="container page">
+  <p><a href="{% url 'dashboard:recovery' %}">Recovery history</a></p>
+  {% if run.status == "succeeded" %}
+  {% with report=run.report %}
+  <h1>{{ run.restored_count|intcomma }} of {{ run.original_count|intcomma }} records restored, nothing changed</h1>
+  <p class="lead-text">{% if run.package %}{{ run.package.version }} was{% else %}The package was{% endif %} restored into the empty database <code>{{ run.target_database }}</code> on {{ run.started_at|date:"j F Y, H:i" }} UTC.</p>
+  <div class="row gx-lg-5 pt-3">
+    <div class="col-lg-6"><section>
+      <h2>Records</h2>
+      <table class="table"><tbody>
+        <tr><th scope="row">In the package</th><td class="number">{{ report.observations.original|intcomma }}</td></tr>
+        <tr><th scope="row">Restored</th><td class="number">{{ report.observations.restored|intcomma }}</td></tr>
+        <tr><th scope="row">Missing</th><td class="number">{{ report.observations.missing }}</td></tr>
+        <tr><th scope="row">Added</th><td class="number">{{ report.observations.added }}</td></tr>
+        <tr><th scope="row">Changed</th><td class="number">{{ report.observations.changed }}</td></tr>
+      </tbody></table>
+      <h2>Duration</h2>
+      <table class="table"><tbody>
+        <tr><th scope="row">Check the package</th><td class="number">{{ report.seconds.verify }} s</td></tr>
+        <tr><th scope="row">Write to the database</th><td class="number">{{ report.seconds.restore }} s</td></tr>
+        <tr><th scope="row">Read back and compare</th><td class="number">{{ report.seconds.compare }} s</td></tr>
+      </tbody></table>
+    </section></div>
+    <div class="col-lg-6"><section>
+      <h2>Comparisons</h2>
+      <ul class="checks">
+        <li>All file checksums in the package are correct.</li>
+        <li>All {{ report.documents|length }} documents written from the restored database are identical to those in the package, byte for byte.</li>
+        {% if report.same_as_original_database %}<li>The restored database and the original database give the same documents.</li>{% endif %}
+        {% if report.same_package_when_exported_again %}<li>Exporting the restored version again gives a package with the same checksum.</li>{% endif %}
+      </ul>
+      {% if report.same_as_original_database is None %}<p class="quiet">The original database was not available, so it was not compared.</p>{% endif %}
+      <h2>What this does not show</h2>
+      <p>The checks show that nothing was lost or damaged. They do not prove who made the package. For that, compare its checksum with one you received separately.</p>
+      <p class="quiet">Package SHA-256 <code>{{ run.package_sha256 }}</code></p>
+    </section></div>
+  </div>
+  {% endwith %}
+  {% else %}
+  <h1>This recovery {% if run.status == "failed" %}failed{% else %}is running{% endif %}</h1>
+  <p>{{ run.error }}</p>
+  <p>The target database was left unchanged.</p>
+  {% endif %}
+</div>
+{% endblock %}

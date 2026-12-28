@@ -1,0 +1,45 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Overview{% endblock %} | Environmental data preservation</title>
+  <link rel="icon" href="{% static 'dashboard/icon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'dashboard/style.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="visually-hidden-focusable skip" href="#content">Skip to content</a>
+  <header class="site">
+    <div class="container site-row">
+      <a class="site-name" href="{% url 'dashboard:overview' %}">Environmental data preservation</a>
+      <nav aria-label="Main">
+        <a href="{% url 'dashboard:overview' %}"{% if request.resolver_match.url_name == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+        <a href="{% url 'dashboard:recovery' %}"{% if 'recovery' in request.resolver_match.url_name %} aria-current="page"{% endif %}>Recovery history</a>
+        <a href="{% url 'api:docs' %}">API</a>
+        {% if user.is_staff %}
+          <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="plain">Sign out</button></form>
+        {% else %}
+          <a href="{% url 'admin:login' %}?next={{ request.path|urlencode }}">Sign in</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main id="content">
+    {% if messages %}
+      <div class="container pt-3">
+        {% for message in messages %}<div class="alert alert-{% if message.tags == 'error' %}danger{% else %}success{% endif %} mb-0" role="status">{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-foot">
+    <div class="container">
+      <p>Data: Quelle: Deutscher Wetterdienst, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The file format was converted; values were not corrected.</p>
+      <p>An independent portfolio project. It is not affiliated with Deutscher Wetterdienst or any research data initiative.</p>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

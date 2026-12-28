@@ -7,6 +7,6 @@ redistributing it, or any commercial use requires written permission from the au
 The software is provided "as is", without warranty of any kind. The author is not liable for any
 claim or damage that results from its use.
 
-Third-party components keep their own licenses, among them Bootstrap and Chart.js in
-apps/dashboard/static/vendor (MIT). Data from Deutscher Wetterdienst is not part of this
+Third-party components keep their own licenses, among them Bootstrap, Chart.js and the font Barlow in
+apps/dashboard/static/vendor. Data from Deutscher Wetterdienst is not part of this
 repository and is licensed under CC BY 4.0.

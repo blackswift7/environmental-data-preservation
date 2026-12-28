@@ -1,0 +1,74 @@
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block content %}
+<div class="container intro">
+  <h1>Can climate records move to a new database without losing anything?</h1>
+  <p class="lead-text">This platform takes real daily weather records, checks and describes them, packs them into one file, and restores that file into an empty database. Then it compares every value with the original.</p>
+</div>
+{% if not selected %}
+<div class="container page">
+  <div class="empty">
+    <h2>No data yet</h2>
+    <p>Run the whole cycle for the station Frankfurt/Main. It downloads about 0.8 MB and usually takes less than a minute.</p>
+    <pre><code>docker compose exec web python manage.py demo</code></pre>
+  </div>
+</div>
+{% else %}
+{% with version=selected.version %}
+{% if stripes %}
+<figure class="stripes">
+  <svg viewBox="0 0 {{ stripes.years|length }} 10" preserveAspectRatio="none" role="img" aria-label="Yearly mean temperature at {{ selected.name }}, compared with the mean of {{ stripes.reference }}. Coldest year {{ stripes.coldest.year }}, warmest year {{ stripes.warmest.year }}.">
+    {% for item in stripes.years %}<rect x="{{ item.index }}" y="0" width="1.02" height="10" fill="{{ item.color|default:'#ffffff' }}"><title>{{ item.year }}: {% if item.color %}{{ item.mean|floatformat:1 }} °C ({% if item.difference > 0 %}+{% endif %}{{ item.difference|floatformat:1 }}){% else %}too few values{% endif %}</title></rect>{% endfor %}
+  </svg>
+  <figcaption class="container">
+    <span>{{ stripes.years.0.year }}</span>
+    <span class="stripes-text">{{ selected.name }}: each stripe is one year. Blue years were colder and red years warmer than the mean of {{ stripes.reference }} ({{ stripes.base|floatformat:1 }} °C). White: too few values. The coldest was {{ stripes.coldest.year }} ({{ stripes.coldest.mean|floatformat:1 }} °C), the warmest {{ stripes.warmest.year }} ({{ stripes.warmest.mean|floatformat:1 }} °C). The series is not corrected for moves of the station or changed methods.</span>
+    <span>{% with stripes.years|last as final %}{{ final.year }}{% endwith %}</span>
+  </figcaption>
+</figure>
+{% endif %}
+<div class="container page">
+  <section class="answer">
+    {% if run %}
+      <h2>Yes: {{ run.restored_count|intcomma }} of {{ run.original_count|intcomma }} daily records came back unchanged</h2>
+      <p>In the latest recovery test, {{ run.report.observations.missing }} records were missing and {{ run.report.observations.changed }} had changed. Metadata, provenance and quality report were identical too. <a href="{% url 'dashboard:recovery-run' run.pk %}">Read the recovery report</a></p>
+    {% else %}
+      <h2>Not tested yet for {{ selected.name }}</h2>
+      <p>Create a package and restore it to compare the result with the original.</p>
+      <pre><code>docker compose exec web python manage.py demo --station {{ selected.dataset.identifier|slice:"-5:" }}</code></pre>
+    {% endif %}
+  </section>
+  <section>
+    <h2>How the data gets there</h2>
+    <ol class="steps">
+      <li><h3>Ingest</h3><p>Download the archive from DWD and record its SHA-256 checksum.</p><p class="state">{{ version.file_size|filesizeformat }}, kept unchanged</p></li>
+      <li><h3>Check</h3><p>Separate missing, impossible and unusual values. Correct nothing silently.</p><p class="state"><a href="{% url 'dashboard:quality' version.dataset.identifier version.number %}">{{ version.quality_report.records_with_warnings|intcomma }} records with warnings</a></p></li>
+      <li><h3>Describe</h3><p>Store license, coverage, units, and what was done with the data.</p><p class="state"><a href="{% url 'dashboard:dataset' version.dataset.identifier version.number %}">Metadata</a></p></li>
+      <li><h3>Package</h3><p>Write an RO-Crate with data, metadata and a checksum for every file.</p><p class="state"><a href="{% url 'dashboard:packages' version.dataset.identifier version.number %}">{{ version.packages.all|length }} package{{ version.packages.all|length|pluralize }}</a></p></li>
+      <li><h3>Restore</h3><p>Load the package into an empty database and compare everything.</p><p class="state"><a href="{% url 'dashboard:recovery' %}">Recovery history</a></p></li>
+    </ol>
+  </section>
+  <section>
+    <h2>Datasets</h2>
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>Station</th><th class="number">Records</th><th class="number">Rejected</th><th class="number">With warnings</th><th class="number">Version</th><th></th></tr></thead>
+        <tbody>
+        {% for item in datasets %}
+          <tr>
+            <th scope="row"><a href="{% url 'dashboard:dataset' item.dataset.identifier item.version.number %}">{{ item.name }}</a> <span class="quiet">{{ item.dataset.identifier|slice:"-5:" }}</span></th>
+            <td class="number">{{ item.version.quality_report.accepted_records|intcomma }}</td>
+            <td class="number">{{ item.version.quality_report.rejected_records|intcomma }}</td>
+            <td class="number">{{ item.version.quality_report.records_with_warnings|intcomma }}</td>
+            <td class="number">{{ item.version.number }}</td>
+            <td><a href="{% url 'dashboard:explore' item.dataset.identifier item.version.number %}">Explore data</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endwith %}
+{% endif %}
+{% endblock %}
