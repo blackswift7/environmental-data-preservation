@@ -29,8 +29,8 @@ jobs:
       POSTGRES_USER: ci
       POSTGRES_PASSWORD: ci
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # Follows the quick start, up to the point where data would be downloaded.
       - run: python scripts/init_env.py
       - run: docker compose up --build --detach --wait

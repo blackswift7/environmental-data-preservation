@@ -18,7 +18,6 @@ erDiagram
   DatasetVersion ||--o{ ValidationIssue : has
   DatasetVersion ||--o{ PreservationPackage : "exported as"
   PreservationPackage |o--o{ RestoreRun : "restored by"
-  DatasetVersion |o--o{ RestoreRun : "restored as"
 
   Dataset {
     bigint id PK
@@ -94,14 +93,16 @@ erDiagram
   }
   RestoreRun {
     bigint id PK
-    char64 package_sha256
+    char64 package_sha256 "empty if unreadable"
     bigint package_id FK "optional"
-    bigint version_id FK "empty when failed"
+    text status
+    text target_database
+    int original_count
+    int restored_count
     json report
+    text error
   }
 ```
-
-`PreservationPackage` and `RestoreRun` are defined but not filled yet.
 
 ## Decisions
 
@@ -122,8 +123,9 @@ correct it. Otherwise, a new version would change what an earlier one says.
 **Issues point at dates and lines, not at observations.** A rejected record or an absent day has
 no observation row.
 
-**A restore is recorded in the database it created.** That database may not know the package, so
-the package checksum is stored and the foreign key is optional.
+**Restores go into a separate database, but their history stays in the main one.** The restored
+database can be deleted and created again, and failed attempts are recorded as well. A package from
+another installation is not known here, so its checksum is stored and the foreign key is optional.
 
 **Surrogate and natural keys.** Foreign keys use a small generated `id`. The natural key is a
 unique constraint. An `id` has no meaning in another database, so preservation packages must use
@@ -150,7 +152,7 @@ apply to all code. `tests/test_constraints.py` breaks every named constraint on 
 | `QualityReport` | One per version; accepted and rejected records add up to the input |
 | `ValidationIssue` | Known category and severity; complete period, end not before start |
 | `PreservationPackage` | Unique, valid SHA-256; not empty |
-| `RestoreRun` | Known status; success needs a version and counts; a package succeeds only once |
+| `RestoreRun` | Known status; valid SHA-256; success needs as many restored as original records |
 
 Implausible measurements, such as 150 % humidity, are **not** blocked. They are a question of data
 quality, and the validation rules must be able to see and report them.
