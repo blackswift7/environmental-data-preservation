@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from config.env import env_bool, env_list, env_str
+from config.env import env_bool, env_int, env_list, env_str
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -79,6 +79,8 @@ AUTH_PASSWORD_VALIDATORS = [
     )
 ]
 
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
@@ -89,6 +91,18 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Raw archives and preservation packages live here, outside the source tree and database.
 DATA_DIR = Path(env_str("DATA_DIR", default=str(BASE_DIR / "data")))
+
+# Data source: a directory of station archives.
+DWD_BASE_URL = env_str(
+    "DWD_BASE_URL",
+    default="https://opendata.dwd.de/climate_environment/CDC/observations_germany/"
+    "climate/daily/kl/historical/",
+)
+DOWNLOAD_TIMEOUT = env_int("DOWNLOAD_TIMEOUT", default=30)  # seconds without any data
+DOWNLOAD_ATTEMPTS = env_int("DOWNLOAD_ATTEMPTS", default=3)
+DOWNLOAD_MAX_BYTES = env_int("DOWNLOAD_MAX_BYTES", default=20_000_000)
+ARCHIVE_MAX_FILES = env_int("ARCHIVE_MAX_FILES", default=100)
+ARCHIVE_MAX_UNPACKED_BYTES = env_int("ARCHIVE_MAX_UNPACKED_BYTES", default=100_000_000)
 
 LOGGING = {
     "version": 1,

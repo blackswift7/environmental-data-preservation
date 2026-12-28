@@ -29,6 +29,16 @@ def env_bool(name, default=False):
     raise ImproperlyConfigured(f"{name} must be a boolean such as true or false.")
 
 
+def env_int(name, default):
+    """Return a positive whole number."""
+    value = os.environ.get(name, "").strip()
+    if not value:
+        return default
+    if not value.isdecimal() or int(value) == 0:
+        raise ImproperlyConfigured(f"{name} must be a positive whole number.")
+    return int(value)
+
+
 def env_list(name, default=()):
     """Return a comma-separated variable as a list."""
     value = os.environ.get(name, "")

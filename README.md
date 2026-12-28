@@ -13,8 +13,8 @@ restore them.
 
 ## Status
 
-Phase 1 of 13, project setup, is done: a Django project connected to PostgreSQL, running in
-Docker Compose, with a health check and tests. There is no data ingestion yet.
+Phases 1 and 2 of 13 are done: the project setup, and the ingestion of real DWD archives into
+PostgreSQL with versioning and integrity checks.
 
 ## Architecture
 
@@ -25,18 +25,18 @@ flowchart LR
   U[Browser or API client] --> W[web: Django]
   W --> P[(db: PostgreSQL)]
   W --> V[/data volume: raw archives and packages/]
-  D[DWD Open Data] -. Phase 2 .-> W
+  D[DWD Open Data] --> W
 ```
 
-| Application | Responsibility (implemented in later phases) |
+| Application | Responsibility |
 |---|---|
-| `datasets` | Datasets, versions and research metadata |
+| `datasets` | Datasets and versions; research metadata (planned) |
 | `ingestion` | Download, integrity checks and parsing |
 | `observations` | Weather stations and climate observations |
-| `validation` | Quality rules and reports |
-| `preservation` | RO-Crate export and restoration |
-| `api` | Read-only REST API |
-| `dashboard` | Web interface |
+| `validation` | Quality rules and reports (planned) |
+| `preservation` | RO-Crate export and restoration (planned) |
+| `api` | Read-only REST API (planned) |
+| `dashboard` | Web interface (planned) |
 
 ## Quick start
 
@@ -61,7 +61,33 @@ You need Docker with Docker Compose. On Windows, use Docker Desktop.
 3. Open <http://localhost:8000/health/>. The answer is `{"status": "ok", "database": "ok"}`, or
    HTTP 503 when the database is unreachable.
 
+4. In a second terminal, ingest the Frankfurt/Main data.
+
+   ```bash
+   docker compose exec web python manage.py ingest_dwd --station 01420
+   ```
+
 If port 8000 is in use, change `WEB_PORT` in `.env`.
+
+## Ingestion
+
+`ingest_dwd` looks the station's archive up in the DWD directory, downloads it, checks it and
+stores its observations. `--url` selects a specific archive instead. The source and all limits can
+be changed in `.env`; see `.env.example`.
+
+- **Repeatable.** An archive is identified by its SHA-256 checksum. Ingesting the same one again
+  is recorded as `skipped` and changes nothing.
+- **Versioned.** A changed archive becomes a new version. Earlier versions stay as they were. DWD
+  may publish an archive in which only the metadata changed; equal `observation_file_sha256`
+  values reveal this.
+- **Raw data is kept.** The original ZIP is stored as `raw/<sha256>.zip` in the data volume.
+- **All or nothing.** A version and its observations are stored in one transaction.
+- **Strict.** Damaged archives, unsafe paths, excessive sizes, changed columns and unreadable
+  values stop the ingestion. The reason is recorded in the `IngestionRun`.
+- **Missing values.** `-999` becomes `NULL`. Days without a row in the source get no row here.
+
+The archive format has no signature. The checksum shows that a file has not changed since it was
+downloaded, not that DWD created it; for that, the download relies on HTTPS.
 
 ## Development
 

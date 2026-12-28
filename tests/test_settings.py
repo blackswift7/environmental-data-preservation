@@ -1,7 +1,7 @@
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
-from config.env import env_bool, env_list, env_str
+from config.env import env_bool, env_int, env_list, env_str
 
 
 @pytest.mark.parametrize("value", [None, "", "  "])
@@ -33,3 +33,14 @@ def test_list_values(monkeypatch):
     assert env_list("EXAMPLE") == ["a.example", "b.example"]
     monkeypatch.delenv("EXAMPLE")
     assert env_list("EXAMPLE", default=["localhost"]) == ["localhost"]
+
+
+def test_positive_integer_values(monkeypatch):
+    monkeypatch.delenv("EXAMPLE", raising=False)
+    assert env_int("EXAMPLE", default=5) == 5
+    monkeypatch.setenv("EXAMPLE", "30")
+    assert env_int("EXAMPLE", default=5) == 30
+    for value in ("0", "-1", "ten", "1.5"):
+        monkeypatch.setenv("EXAMPLE", value)
+        with pytest.raises(ImproperlyConfigured):
+            env_int("EXAMPLE", default=5)
