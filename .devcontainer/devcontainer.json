@@ -1,0 +1,9 @@
+{
+  "name": "Environmental Research Data Preservation Platform",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [8000],
+  "postCreateCommand": "python scripts/init_env.py"
+}
