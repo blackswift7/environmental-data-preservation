@@ -148,3 +148,6 @@ summary { cursor: pointer; }
   .stripes-text { order: 3; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.demo-note { background: #12283c; color: #fff; font-size: .9rem; padding: .5rem 0; }
+.demo-note a { color: #fff; }

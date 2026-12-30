@@ -4,6 +4,7 @@ from datetime import date
 import httpx
 import pytest
 from django.contrib.auth.models import User
+from django.core.management import CommandError, call_command
 from dwd_archive import ARCHIVE_URL, build_archive, make_rows, observation_text
 
 from apps.dashboard import series
@@ -215,3 +216,29 @@ def test_administrator_creates_a_package_and_tests_it(client, version, staff, mo
 def test_failed_run_shows_its_reason(client, version):
     run = RestoreRun.objects.create(file_name="x.zip", status="failed", error="Wrong checksum: a")
     assert "Wrong checksum: a" in client.get(f"/recovery/{run.pk}/").content.decode()
+
+
+def test_exported_site_is_complete(client, version, tmp_path):
+    package, _ = create_package(version)
+    RestoreRun.objects.create(
+        file_name="x.zip", package=package, status="failed", error="Wrong checksum"
+    )
+    site = tmp_path / "site"
+    call_command("export_site", site, url="https://example.org/project/")
+    pages = sorted(site.rglob("*.html"))
+    assert len(pages) > 8
+    for page in pages:
+        text = page.read_text()
+        assert "localhost" not in text and "Sign in" not in text and "<form" not in text
+        for link in re.findall(r'\s(?:href|src|value)="([^"#]+)', text):
+            link = link.removeprefix("https://example.org")
+            if link.startswith("https://"):
+                continue
+            assert link.startswith("/project/"), link
+            target = site / link.removeprefix("/project/")
+            assert (target / "index.html" if link.endswith("/") else target).is_file(), link
+    assert (site / "packages/dwd-daily-kl-01420-v1.zip").stat().st_size == package.file_size
+    served = client.get(PAGE + "files/observations.csv").content
+    assert (site / PAGE[1:] / "files/observations.csv").read_bytes() == served
+    with pytest.raises(CommandError, match="exists already"):
+        call_command("export_site", site, url="https://example.org/project/")

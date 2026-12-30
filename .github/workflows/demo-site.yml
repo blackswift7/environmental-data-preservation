@@ -1,0 +1,57 @@
+name: Demo site
+
+# Publishes a read-only copy of the web interface after all checks have passed. It is built from
+# fresh DWD data, so no data is stored in the repository. After an error, the old site stays.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency: demo-site
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - run: python scripts/init_env.py
+      - run: docker compose up --build --detach --wait
+      - name: Run the whole cycle for four stations
+        run: |
+          for station in 00044 01048 05792 01420; do
+            docker compose exec -T web python manage.py demo --station "$station"
+          done
+      - run: docker compose exec -T web python manage.py export_site /tmp/site --url "$SITE_URL"
+      - run: docker compose cp web:/tmp/site site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - name: Is GitHub Pages enabled?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Set Settings, Pages, Source to GitHub Actions to publish the site."
+          fi
+      - uses: actions/deploy-pages@v5
+        id: deploy
+        if: steps.pages.outputs.enabled == 'true'

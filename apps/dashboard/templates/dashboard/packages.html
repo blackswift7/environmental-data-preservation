@@ -25,7 +25,7 @@
   </div>
   {% endfor %}
   {% if user.is_staff %}<form method="post" action="{% url 'dashboard:package-create' version.dataset.identifier version.number %}">{% csrf_token %}<button class="btn {% if packages %}btn-outline-primary{% else %}btn-primary{% endif %}">Create package</button></form>
-  {% else %}<p class="quiet"><a href="{% url 'admin:login' %}?next={{ request.path|urlencode }}">Sign in</a> to create packages and run recovery tests.</p>{% endif %}
+  {% elif not request.META.static_site %}<p class="quiet"><a href="{% url 'admin:login' %}?next={{ request.path|urlencode }}">Sign in</a> to create packages and run recovery tests.</p>{% endif %}
 </section>
 <section>
   <h2>What is inside</h2>

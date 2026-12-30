@@ -17,15 +17,22 @@
       <nav aria-label="Main">
         <a href="{% url 'dashboard:overview' %}"{% if request.resolver_match.url_name == 'overview' %} aria-current="page"{% endif %}>Overview</a>
         <a href="{% url 'dashboard:recovery' %}"{% if 'recovery' in request.resolver_match.url_name %} aria-current="page"{% endif %}>Recovery history</a>
+        {% if request.META.static_site %}
+          <a href="https://github.com/blackswift7/environmental-data-preservation">Code on GitHub</a>
+        {% else %}
         <a href="{% url 'api:docs' %}">API</a>
         {% if user.is_staff %}
           <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="plain">Sign out</button></form>
         {% else %}
           <a href="{% url 'admin:login' %}?next={{ request.path|urlencode }}">Sign in</a>
         {% endif %}
+        {% endif %}
       </nav>
     </div>
   </header>
+  {% if request.META.static_site %}
+  <div class="demo-note"><div class="container">Read-only demo with real data, built on {% now "j F Y" %}. The API, new packages and live recovery tests need the full application. <a href="https://github.com/blackswift7/environmental-data-preservation#quick-start">Run it with Docker</a></div></div>
+  {% endif %}
   <main id="content">
     {% if messages %}
       <div class="container pt-3">

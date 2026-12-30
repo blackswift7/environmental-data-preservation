@@ -14,11 +14,11 @@
       {% for preset in presets %}<a href="?date_from={{ preset.date_from|date:'Y-m-d' }}&amp;date_to={{ preset.date_to|date:'Y-m-d' }}"{% if preset.active %} aria-current="true"{% endif %}>{{ preset.label }}</a>{% endfor %}
     </div>
   </div>
-  <form method="get" class="range">
+  {% if not request.META.static_site %}<form method="get" class="range">
     <div><label class="form-label" for="{{ form.date_from.id_for_label }}">From</label>{{ form.date_from }}</div>
     <div><label class="form-label" for="{{ form.date_to.id_for_label }}">To</label>{{ form.date_to }}</div>
     <button class="btn btn-primary">Show</button>
-  </form>
+  </form>{% endif %}
 </div>
 {% if not data %}
   <div class="alert alert-warning" role="alert">{% for error in form.non_field_errors %}{{ error }}{% endfor %}{% for field in form %}{% for error in field.errors %}{{ field.label }}: {{ error }} {% endfor %}{% endfor %}</div>

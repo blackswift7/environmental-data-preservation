@@ -69,7 +69,7 @@ only noticed if the original checksum is known from elsewhere.
   validator. What is *not* followed is documented too.
 - **Database design from measurements.** Constraints protect the structure, and the indexes were
   chosen by comparing query plans.
-- **Tested software.** 281 automated tests run against a real PostgreSQL database, on every push.
+- **Tested software.** 282 automated tests run against a real PostgreSQL database, on every push.
 
 ## Quick start
 
@@ -231,6 +231,7 @@ Run each with `docker compose exec web python manage.py` in front.
 | `dataset_metadata --station 01420` | Show the metadata |
 | `create_package --station 01420` | Export a package |
 | `restore_package PATH --sha256 CHECKSUM` | Check and restore a package. `--check-only` only checks it. |
+| `export_site FOLDER --url ADDRESS` | Write a read-only copy of the web interface as plain files. [demo-site.yml](.github/workflows/demo-site.yml) uses it. |
 | `benchmark` | Repeat the measurements. Takes about two minutes. |
 
 ## Documentation
