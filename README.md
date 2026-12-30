@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/blackswift7/environmental-data-preservation/actions/workflows/ci.yml/badge.svg)](https://github.com/blackswift7/environmental-data-preservation/actions/workflows/ci.yml)
 
+**[Open the live demo](https://blackswift7.github.io/environmental-data-preservation/)**: a read-only copy with real data. Nothing to install.
+
 > Can an environmental dataset be transferred to a new environment and restored without losing its
 > scientific data, metadata, provenance, or integrity?
 
